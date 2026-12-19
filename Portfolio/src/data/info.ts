@@ -39,7 +39,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
     window: "TAMID",
     date: "Sep 2024 – Present",
     description:
-      "As a software developer in TAMID, I worked on building technical solutions to support consulting engagements for real clients. I collaborated with cross-functional teams to translate ambiguous business problems into working software, contributing frontend components and data-driven features that improved analysis and client deliverables.",
+      "As a software developer at TAMID, I worked on building technical solutions to support consulting engagements for real clients. I collaborated with cross-functional teams to translate ambiguous business problems into working software, contributing frontend components and data-driven features that improved analysis and client deliverables.",
     image: "/TAMID.jpg",
     links: [{ name: "Learn about TAMID", url: "https://tamidgroup.org" }],
   },
@@ -124,7 +124,8 @@ The React and FastAPI app has six views: technician triage, a chat assistant bac
       "At JPMorgan Chase Code for Good, my team partnered with Modern States Education Alliance to build Open Path, a full-stack platform that centralizes CLEP credit policies across thousands of institutions. I contributed to frontend architecture, the AI-powered chatbot, and database design, enabling students to easily understand how exam scores translate into college credit.",
     image: "/cfg.jpeg",
     links: [
-      { name: "Devpost", url: "https://devpost.com" },
+      // Devpost's homepage, not the project: hidden until there's a real page
+      { name: "Devpost", url: "#" },
     ],
   },
   {
@@ -146,7 +147,10 @@ The React and FastAPI app has six views: technician triage, a chat assistant bac
       "Gompeidoro is a gamified Pomodoro timer inspired by WPI’s mascot, designed to help students stay focused through a reward-based system. Built with HTML, CSS, and JavaScript, the app lets users grow a virtual garden as they complete work sessions, blending productivity with playful motivation.",
     image: "/gompei.jpeg",
     links: [
-      { name: "Devpost", url: "https://devpost.com" },
+      {
+        name: "GoatHacks 2025 gallery",
+        url: "https://goathacks-2025.devpost.com/project-gallery",
+      },
     ],
   },
   {
@@ -157,7 +161,7 @@ The React and FastAPI app has six views: technician triage, a chat assistant bac
       "CashCourse is a Streamlit-based financial literacy platform that provides free, customizable learning modules for students. I integrated generative AI to power an interactive assistant that answers questions and guides users through budgeting, credit, and financial planning concepts.",
     image: "/cc.jpeg",
     links: [
-      { name: "GitHub", url: "youtube.com/watch?v=GxyUzggBtgs&embeds_referring_euri=https%3A%2F%2Fdevpost.com%2F&source_ve_path=MjM4NTE" },
+      { name: "Demo video", url: "https://www.youtube.com/watch?v=GxyUzggBtgs" },
     ],
   },
 ];

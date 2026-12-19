@@ -491,7 +491,7 @@ const App = () => {
       </p>
       <div className="min-w-0 space-y-0.5">
         <p className="text-[var(--accent)] text-xs sm:text-sm lg:text-lg break-all">
-          heidynayeli<span className="text-[var(--faint)]">@</span>MacbookPro
+          heidynayeli<span className="text-[var(--faint)]">@</span>MacBookPro
         </p>
         <a
           href="mailto:heidynayeli8@gmail.com"
@@ -912,7 +912,7 @@ const App = () => {
                   </p>
                   <p>
                     right now, i’m focused on sharpening my software engineering skills, learning
-                    more about ai systems, and looking for summer 2026 internships where i can keep
+                    more about ai systems, and looking for summer 2027 internships where i can keep
                     building useful, thoughtful technology.
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-2">
