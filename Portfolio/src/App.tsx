@@ -8,6 +8,7 @@ import Terminal from "./components/Terminal";
 import MusicPanel from "./components/MusicPanel";
 import LeetCodePanel from "./components/LeetCodePanel";
 import AsciiSky from "./components/AsciiSky";
+import { fetchNowPlaying, fetchTopTracks } from "./lib/listenbrainz";
 import { useChat } from "./hooks/useChat";
 
 type WindowId = "me" | "experience" | "projects" | "music" | "leetcode" | "timer" | "cli";
@@ -113,10 +114,17 @@ const App = () => {
   // ---------- data ----------
   useEffect(() => {
     const loadNowPlaying = () =>
-      getJson<NowPlayingData>("/api/now-playing").then(setNowPlaying);
+      fetchNowPlaying()
+        .then(setNowPlaying)
+        .catch((err: Error) => {
+          console.warn("[music]", err.message);
+          setNowPlaying(null);
+        });
     loadNowPlaying();
     getJson<LeetCodeData>("/api/leetcode").then(setLeetCode);
-    getJson<TopTracksData>("/api/top-tracks").then(setTopTracks);
+    fetchTopTracks()
+      .then(setTopTracks)
+      .catch(() => setTopTracks(null));
     const interval = setInterval(loadNowPlaying, 60_000);
     return () => clearInterval(interval);
   }, []);

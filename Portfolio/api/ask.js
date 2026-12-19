@@ -1,13 +1,6 @@
-import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
-// Models to try, in order. GEMINI_MODEL (env) wins when set.
-// Older Gemini models get retired; if one 404s we fall through to the next
-// instead of the whole chat breaking.
-const FALLBACK_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-];
+const MODEL = "claude-opus-5-5";
 
 const MAX_MESSAGES = 16; // conversation turns kept as context
 const MAX_CHARS = 2000; // per message
@@ -40,6 +33,7 @@ Your job is to represent Nayeli authentically and help users learn about her wor
 - Interests: Building useful software, teaching and mentoring, AI for social good, consulting, product thinking, community-building, fitness, music, and storytelling through tech.
 - Personality: grounded, curious, thoughtful, and direct. confident but humble. likes clarity and purpose.
 - Core Values: empowerment, clarity, community, impact, and continuous learning.
+- Site mascot: mochi, the little ASCII rice-cake creature with a leaf sprout on its head in the "me" window. It is an original character drawn for this site.
 - Goals: sharpen software engineering skills, learn more about ai systems, and land a summer 2027 internship building useful, thoughtful technology.
 - Contact: heidynayeli8@gmail.com, linkedin.com/in/nayeli-naranjo, github.com/nayena
 
@@ -112,15 +106,6 @@ function toTerminalText(text) {
     .trim();
 }
 
-function isModelMissing(error) {
-  const status = error?.status;
-  const msg = String(error?.message || "").toLowerCase();
-  return (
-    status === 404 ||
-    (status === 400 && (msg.includes("model") || msg.includes("not found")))
-  );
-}
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -144,9 +129,8 @@ export default async function handler(req, res) {
     });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (!apiKey) {
-    console.error("Missing GEMINI_API_KEY or GOOGLE_API_KEY");
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    console.error("Missing ANTHROPIC_API_KEY");
     return res.status(500).json({
       error: "Missing API key",
       answer:
@@ -154,75 +138,81 @@ export default async function handler(req, res) {
     });
   }
 
-  const client = new OpenAI({
-    apiKey,
-    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
-    timeout: 25_000,
+  const client = new Anthropic({
+    apiKey: process.env.ANTHROPIC_API_KEY.trim(),
+    timeout: 30_000,
     maxRetries: 1,
   });
 
-  const models = [
-    ...new Set([process.env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean)),
-  ];
+  try {
+    const response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      // Short chat answers don't need deep reasoning; low effort keeps replies quick and cheap.
+      output_config: { effort: "low" },
+      // If a safety check declines a harmless question, the API retries it on a fallback model.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: SYSTEM_PROMPT,
+      messages,
+    });
 
-  let lastError;
-  for (const model of models) {
-    try {
-      const response = await client.chat.completions.create({
-        model,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
-        temperature: 0.7,
+    if (response.stop_reason === "refusal") {
+      return res.status(200).json({
+        answer: "i can't help with that one, but ask me anything about my work or projects.",
+        model: response.model,
       });
-
-      const answer = toTerminalText(
-        response?.choices?.[0]?.message?.content ?? ""
-      );
-      if (!answer) {
-        return res.status(502).json({
-          error: "Empty response",
-          answer: "hmm, i blanked on that one. try asking another way?",
-        });
-      }
-      return res.status(200).json({ answer, model });
-    } catch (error) {
-      lastError = error;
-      if (isModelMissing(error)) {
-        console.warn(`Gemini model "${model}" unavailable, trying next.`);
-        continue;
-      }
-      break;
     }
-  }
 
-  const status = lastError?.status || 500;
-  console.error("Gemini API error:", {
-    status,
-    message: lastError?.message || String(lastError),
-  });
-
-  if (status === 429) {
-    return res.status(429).json({
-      error: "Rate limit exceeded",
-      answer:
-        "i'm getting a lot of questions right now. give me a few seconds and try again.",
-    });
-  }
-
-  // Gemini answers an invalid key with a bare 400, so treat it like 401/403.
-  if (status === 400 || status === 401 || status === 403) {
-    console.error(
-      "Gemini rejected the request. Usually GEMINI_API_KEY is invalid or restricted."
+    const answer = toTerminalText(
+      response.content
+        .filter((block) => block.type === "text")
+        .map((block) => block.text)
+        .join("")
     );
-    return res.status(status).json({
-      error: "Gemini rejected the API key",
-      hint: "Create a new key at https://aistudio.google.com/apikey and set GEMINI_API_KEY in Vercel.",
-      answer:
-        "my chat isn't connected right now. you can still reach me at heidynayeli8@gmail.com.",
+    if (!answer) {
+      return res.status(502).json({
+        error: "Empty response",
+        answer: "hmm, i blanked on that one. try asking another way?",
+      });
+    }
+    return res.status(200).json({ answer, model: response.model });
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+      console.error("Claude rejected the API key:", error.message);
+      return res.status(error.status).json({
+        error: "Claude rejected the API key",
+        hint: "Create a key at https://platform.claude.com/settings/keys and set ANTHROPIC_API_KEY in Vercel.",
+        answer:
+          "my chat isn't connected right now. you can still reach me at heidynayeli8@gmail.com.",
+      });
+    }
+    if (error instanceof Anthropic.RateLimitError) {
+      console.error("Claude rate limit:", error.message);
+      return res.status(429).json({
+        error: "Rate limit exceeded",
+        answer:
+          "i'm getting a lot of questions right now. give me a few seconds and try again.",
+      });
+    }
+    if (error instanceof Anthropic.BadRequestError) {
+      // Also covers an account with no API credits left.
+      console.error("Claude bad request:", error.message);
+      return res.status(400).json({
+        error: "Claude rejected the request",
+        detail: error.message,
+        answer: "something went wrong on my end. try again?",
+      });
+    }
+    if (error instanceof Anthropic.APIError) {
+      console.error(`Claude API error ${error.status}:`, error.message);
+    } else {
+      console.error("Claude request failed:", error);
+    }
+    const status = error?.status;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      error: "LLM request failed",
+      answer: "something went wrong on my end. try again?",
     });
   }
-
-  return res.status(status >= 400 && status < 600 ? status : 500).json({
-    error: "LLM request failed",
-    answer: "something went wrong on my end. try again?",
-  });
 }
