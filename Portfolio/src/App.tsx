@@ -491,14 +491,18 @@ const App = () => {
 
   const identity = (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 sm:gap-6 px-4 py-4">
-      <p
-        aria-hidden
-        className="ascii-reveal text-[3.2px] sm:text-[4px] leading-[1.15] whitespace-pre text-center text-[var(--ink)] opacity-90 select-none"
-      >
-        {selectedAscii}
-      </p>
+      <img
+        src="/heidy.jpg"
+        alt="Heidy (Nayeli) Naranjo"
+        width={400}
+        height={400}
+        className="fade-img w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32 rounded-xl object-cover border border-[var(--line)] shadow-sm"
+      />
       <div className="min-w-0 space-y-0.5">
-        <p className="text-[var(--accent)] text-xs sm:text-sm lg:text-lg break-all">
+        <p className="font-bold text-[var(--ink)] text-sm sm:text-base lg:text-xl leading-tight">
+          Heidy (Nayeli) Naranjo
+        </p>
+        <p className="text-[var(--accent)] text-[10px] sm:text-xs lg:text-sm break-all">
           heidynayeli<span className="text-[var(--faint)]">@</span>MacBookPro
         </p>
         <a
@@ -745,7 +749,7 @@ const App = () => {
         aria-label="Heidy Nayeli Naranjo's portfolio"
         className="relative z-10 grid grid-cols-2 lg:grid-cols-4 w-full gap-2 rounded-2xl p-1.5 max-w-6xl lg:min-h-[72vh] border border-[var(--line)] bg-[var(--chip)] lg:backdrop-blur-[2px]"
       >
-        <h1 className="sr-only">Heidy Nayeli Naranjo, full-stack developer</h1>
+        <h1 className="sr-only">Heidy (Nayeli) Naranjo, full-stack developer</h1>
 
         {/* me */}
         <Window
@@ -886,6 +890,12 @@ const App = () => {
                 onMinimize={closeExpanded}
               >
                 <div className="max-w-2xl mx-auto">{identity}</div>
+                <p
+                  aria-hidden
+                  className="ascii-reveal mx-auto mt-2 text-[3.2px] sm:text-[4px] leading-[1.15] whitespace-pre text-center text-[var(--ink)] opacity-90 select-none"
+                >
+                  {selectedAscii}
+                </p>
                 <div className="flex flex-col gap-4 max-w-2xl mx-auto mt-2 mb-10 px-4 text-sm lg:text-[0.95rem] leading-relaxed">
                   <p>hello! welcome to my portfolio, i hope you like it.</p>
                   <p>
