@@ -3,8 +3,9 @@
 // ListenBrainz records my Spotify plays: https://listenbrainz.org/settings/music-services/details/
 import type { NowPlayingData, TopTracksData } from "../types";
 
-/** Set VITE_LISTENBRAINZ_USERNAME in .env.local and in Vercel's environment variables. */
-const USER = (import.meta.env.VITE_LISTENBRAINZ_USERNAME as string | undefined)?.trim() || "";
+/** My ListenBrainz username. VITE_LISTENBRAINZ_USERNAME (in .env.local or Vercel) overrides it. */
+const USER =
+  (import.meta.env.VITE_LISTENBRAINZ_USERNAME as string | undefined)?.trim() || "heidy.na05";
 const API = "https://api.listenbrainz.org/1/user/";
 const RECENT = 200; // plays used to rank top tracks; keeps each visit's download small
 const DAY = 24 * 60 * 60;
