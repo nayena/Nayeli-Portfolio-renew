@@ -1,54 +1,44 @@
-// Last.fm API - Get top tracks
-const LASTFM_API_KEY = process.env.LASTFM_API_KEY;
-const LASTFM_USERNAME = process.env.LASTFM_USERNAME;
+// My most played tracks, via Last.fm scrobbles of my Spotify.
+// Falls back from the last 7 days to the last month, then all time, so a quiet week isn't empty.
+import { call, asList, cover, artistOf, fail } from "./_lastfm.js";
+
+const PERIODS = ["7day", "1month", "overall"];
 
 export default async function handler(req, res) {
-  if (!LASTFM_API_KEY || !LASTFM_USERNAME) {
-    return res.status(500).json({
-      error: "Missing Last.fm configuration",
-      details: "Set LASTFM_API_KEY and LASTFM_USERNAME in environment variables",
-    });
-  }
-
   try {
-    // Get top tracks from the last 7 days
-    const response = await fetch(
-      `https://ws.audioscrobbler.com/2.0/?method=user.gettoptracks&user=${LASTFM_USERNAME}&api_key=${LASTFM_API_KEY}&format=json&period=7day&limit=5`
-    );
-
-    if (!response.ok) {
-      throw new Error(`Last.fm API error: ${response.status}`);
+    let tracks = [];
+    let period = PERIODS[0];
+    for (period of PERIODS) {
+      const data = await call("user.gettoptracks", { period, limit: "5" });
+      tracks = asList(data?.toptracks?.track);
+      if (tracks.length) break;
     }
 
-    const data = await response.json();
-    const topTracks = data?.toptracks?.track || [];
+    // Top-track results never carry album art; borrow it from recent plays when the same song is there.
+    const recent = tracks.length
+      ? asList((await call("user.getrecenttracks", { limit: "50" }).catch(() => null))?.recenttracks?.track)
+      : [];
+    const artFor = (name, artist) =>
+      cover(recent.find((r) => r.name === name && artistOf(r.artist) === artist)?.image);
 
-    const tracks = topTracks.map((track, index) => {
-      const images = track.image || [];
-      const albumImage = images.find((img) => img.size === "large")?.["#text"] ||
-                         images.find((img) => img.size === "medium")?.["#text"] ||
-                         images[0]?.["#text"] ||
-                         null;
-
-      return {
-        id: `${track.name}-${track.artist?.name || track.artist}`,
-        name: track.name,
-        artist: track.artist?.name || track.artist,
-        album: track.album?.["#text"] || "",
-        album_image: albumImage,
-        playcount: track.playcount,
-        url: track.url,
-        rank: index + 1,
-      };
+    res.setHeader("Cache-Control", "s-maxage=600, stale-while-revalidate=3600");
+    return res.status(200).json({
+      period,
+      tracks: tracks.map((t, i) => {
+        const artist = artistOf(t.artist);
+        return {
+          id: `${t.name}-${artist}`,
+          name: t.name,
+          artist,
+          album: "",
+          album_image: cover(t.image) || artFor(t.name, artist),
+          playcount: t.playcount,
+          url: t.url,
+          rank: i + 1,
+        };
+      }),
     });
-
-    return res.status(200).json({ tracks });
-  } catch (error) {
-    console.error("Last.fm error:", error);
-    return res.status(500).json({
-      error: "Failed to fetch from Last.fm",
-      details: error.message,
-    });
+  } catch (err) {
+    return fail(res, err);
   }
 }
-

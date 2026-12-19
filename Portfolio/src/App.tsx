@@ -80,7 +80,7 @@ const App = () => {
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const [isMediaPlayerOpen, setIsMediaPlayerOpen] = useState(false);
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
-  const [lightbox, setLightbox] = useState<{ photos: Photo[]; index: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{ photos: Photo[]; index: number; noun: string } | null>(null);
 
   const isDark = theme === "dark";
   const overlayOpen = isResumeOpen || isMediaPlayerOpen || !!lightbox;
@@ -563,6 +563,7 @@ const App = () => {
     if (!entry) return <p className="p-4">not found.</p>;
     const prev = (i - 1 + data.length) % data.length;
     const next = (i + 1) % data.length;
+    const slides = "galleryKind" in entry && entry.galleryKind === "slides";
     const backLabel = kind === "experience" ? "back to experiences" : "back to projects";
 
     return (
@@ -593,21 +594,21 @@ const App = () => {
 
         {"gallery" in entry && entry.gallery?.length ? (
           <div className="mt-6">
-            <h3 className="text-xs text-[var(--muted)]">photos</h3>
-            <ul className="mt-2 grid grid-cols-3 gap-2">
+            <h3 className="text-xs text-[var(--muted)]">{slides ? "slides" : "photos"}</h3>
+            <ul className={`mt-2 grid gap-2 ${slides ? "grid-cols-2" : "grid-cols-3"}`}>
               {entry.gallery.map((photo: Photo, i: number, photos: Photo[]) => (
                 <li key={photo.src}>
                   <button
                     type="button"
-                    aria-label={`View photo: ${photo.caption}`}
+                    aria-label={`View ${slides ? "slide" : "photo"}: ${photo.caption}`}
                     className="group block w-full overflow-hidden rounded-md border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors"
-                    onClick={() => setLightbox({ photos, index: i })}
+                    onClick={() => setLightbox({ photos, index: i, noun: slides ? "slide" : "photo" })}
                   >
                     <img
                       src={photo.thumb}
                       alt={photo.alt}
                       loading="lazy"
-                      className="fade-img aspect-[4/3] w-full object-cover transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04]"
+                      className={`fade-img w-full object-cover transition-transform ${slides ? "aspect-video" : "aspect-[4/3]"} duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04]`}
                     />
                   </button>
                 </li>
@@ -625,14 +626,23 @@ const App = () => {
                   <span className="text-[var(--accent)]" aria-hidden>
                     -
                   </span>
-                  <span>{tech}</span>
+                  <span>
+                    {tech.includes(": ") ? (
+                      <>
+                        <span className="text-[var(--muted)]">{tech.split(": ")[0]}:</span>{" "}
+                        {tech.slice(tech.indexOf(": ") + 2)}
+                      </>
+                    ) : (
+                      tech
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
           </div>
         ) : null}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="mt-5 flex flex-wrap items-center gap-2 empty:hidden">
           {linksOf(entry).map((link, index) => (
               <a
                 key={link.name}
@@ -1164,7 +1174,7 @@ const App = () => {
           onClick={(e) => e.target === e.currentTarget && setLightbox(null)}
         >
           <Window
-            title={`photo ${lightbox.index + 1} of ${lightbox.photos.length}`}
+            title={`${lightbox.noun} ${lightbox.index + 1} of ${lightbox.photos.length}`}
             expanded
             solid
             selected

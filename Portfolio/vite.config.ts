@@ -13,7 +13,7 @@ function localApi(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://localhost");
-        const match = /^\/api\/([\w-]+)\/?$/.exec(url.pathname);
+        const match = /^\/api\/([a-z0-9][\w-]*)\/?$/i.exec(url.pathname); // _files are helpers, like on Vercel
         if (!match) return next();
 
         const file = path.resolve(process.cwd(), "api", `${match[1]}.js`);
