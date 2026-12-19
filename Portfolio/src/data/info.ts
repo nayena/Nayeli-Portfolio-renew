@@ -251,9 +251,9 @@ export const asciiList = [
 
 export const videos = [
   {
-    id: "SI--bNjvQSg",
-    title: "reno",
-    embedUrl: "https://www.youtube.com/embed/SI--bNjvQSg",
+    id: "dUiDZJMPh-s",
+    title: "black clover opening 3",
+    embedUrl: "https://www.youtube.com/embed/dUiDZJMPh-s",
   },
   {
     id: "UM6B-B2rey8",
