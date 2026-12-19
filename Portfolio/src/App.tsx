@@ -1,438 +1,134 @@
-import React, { useState, useEffect, useRef } from "react";
-import type {
-  NowPlayingData,
-  TopTracksData,
-  LeetCodeData,
-} from "./types/index";
-import { experiencesData, projectsData, asciiList } from "./data/info";
+import { useState, useEffect, useRef, useCallback } from "react";
+import type { NowPlayingData, TopTracksData, LeetCodeData } from "./types/index";
+import { experiencesData, projectsData, asciiList, videos } from "./data/info";
 import { Taskbar } from "./components/Taskbar";
-import { HeadphoneOff } from "lucide-react";
-import { Play, Pause, RotateCcw, Pencil, X } from "lucide-react";
-import LeetCodeCalendar from "./components/LeetCodeCalendar";
-import AnimatedEllipsis from "./components/AnimatedEllipsis";
-import { videos } from "./data/info";
+import { Play, Pause, RotateCcw, Pencil, X, ArrowUpRight } from "lucide-react";
+import Window from "./components/Window";
+import Terminal from "./components/Terminal";
+import MusicPanel from "./components/MusicPanel";
+import LeetCodePanel from "./components/LeetCodePanel";
+import AsciiSky from "./components/AsciiSky";
+import { useChat } from "./hooks/useChat";
+
+type WindowId = "me" | "experience" | "projects" | "music" | "leetcode" | "timer" | "cli";
+type Entry = (typeof experiencesData)[number] | (typeof projectsData)[number];
+type Photo = { src: string; thumb: string; alt: string; caption: string };
+
+const CUSTOM_TIMES = [5, 15, 30, 45, 60];
+
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Placeholder links ("#") stay out of the UI until they point somewhere. */
+const linksOf = (entry: Entry) => entry.links.filter((l) => l.url && l.url !== "#");
+
+/** Keys typed into a text field belong to that field, not the window manager. */
+function isTypingTarget(e: KeyboardEvent) {
+  const el = e.target as HTMLElement | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+}
 
 const App = () => {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("theme");
-      if (saved === "dark" || saved === "light") return saved;
-
-      // Check OS theme preference if no saved preference
-      if (
-        window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches
-      ) {
-        return "dark";
-      } else {
-        return "light";
-      }
-    }
-    return "dark";
+    if (typeof window === "undefined") return "dark";
+    const saved = localStorage.getItem("theme");
+    if (saved === "dark" || saved === "light") return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
-  const [time, setTime] = useState(new Date());
+  const [time, setTime] = useState(() => new Date());
+  const [selectedAscii] = useState(
+    () => asciiList[Math.floor(Math.random() * asciiList.length)]
+  );
 
-  // const [count, setCount] = useState(0);
-  const [selectedAscii, setSelectedAscii] = useState(String); // picked ascii art
-  const [expandWindow, setExpandWindow] = useState(String); // which window is expanded
-  const [selectedWindow, setSelectedWindow] = useState("me"); // which window is selected
+  const [expandWindow, setExpandWindow] = useState<WindowId | "">("");
+  const [selectedWindow, setSelectedWindow] = useState<WindowId>("me");
 
-  const [nowPlaying, setNowPlaying] = useState<NowPlayingData | null>(null); // now playing on spotify
-  const [topTracks, setTopTracks] = useState<TopTracksData | null>(null); // top tracks on spotify
-  const [leetCode, setLeetCode] = useState<LeetCodeData | null>(null); // leetcode stats
-  // const [currentIndex, setCurrentIndex] = useState(0);
+  // undefined = still loading, null = request failed
+  const [nowPlaying, setNowPlaying] = useState<NowPlayingData | null>(null);
+  const [topTracks, setTopTracks] = useState<TopTracksData | null | undefined>(undefined);
+  const [leetCode, setLeetCode] = useState<LeetCodeData | null | undefined>(undefined);
 
-  const [experienceIndex, setExperienceIndex] = useState(0); // index of experience
-  const [projectIndex, setProjectIndex] = useState(0); // index of project
-  const [selectProject, setSelectProject] = useState(""); // selected project
-  const [selectExperience, setSelectExperience] = useState(""); // selected experience
-  const [selectedLinkIndex, setSelectedLinkIndex] = useState(0); // index of selected link within project
-  const [selectedExperienceLinkIndex, setSelectedExperienceLinkIndex] =
-    useState(0); // index of selected link within experience
+  const [experienceIndex, setExperienceIndex] = useState(0);
+  const [projectIndex, setProjectIndex] = useState(0);
+  const [selectProject, setSelectProject] = useState("");
+  const [selectExperience, setSelectExperience] = useState("");
+  const [selectedLinkIndex, setSelectedLinkIndex] = useState(0);
+  const [selectedExperienceLinkIndex, setSelectedExperienceLinkIndex] = useState(0);
 
-  // cli
-  const [command, setCommand] = useState("");
-  const [lastCommand, setLastCommand] = useState("");
-  const [response, setResponse] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const chat = useChat();
   const meWindowRef = useRef<HTMLDivElement>(null);
 
-  // timer state
-  const [timerMinutes, setTimerMinutes] = useState(30); // default pomodoro time
+  // timer
+  const [timerMinutes, setTimerMinutes] = useState(30);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
-  const [timerMode, setTimerMode] = useState<"work" | "break" | "longBreak">(
-    "work"
-  );
+  const [timerMode, setTimerMode] = useState<"work" | "break" | "longBreak">("work");
   const [pomodoroCount, setPomodoroCount] = useState(0);
   const [customMinutes, setCustomMinutes] = useState(30);
   const [isTimerOpen, setIsTimerOpen] = useState(false);
-  const [selectedTimerButton, setSelectedTimerButton] = useState(0); // 0 for start/pause, 1 for reset
+  const [selectedTimerButton, setSelectedTimerButton] = useState(0); // start/pause, reset, edit
+  const [selectedExpandedTimerButton, setSelectedExpandedTimerButton] = useState(0);
+  // 0-2: start/pause, reset, exit · 3-7: custom times
+
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const [isMediaPlayerOpen, setIsMediaPlayerOpen] = useState(false);
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
+  const [lightbox, setLightbox] = useState<{ photos: Photo[]; index: number } | null>(null);
 
-  // Add this near your other CLI state variables (around line 29)
-  const [chatHistory, setChatHistory] = useState<
-    Array<{ role: "user" | "assistant"; content: string }>
-  >([]);
+  const isDark = theme === "dark";
+  const overlayOpen = isResumeOpen || isMediaPlayerOpen || !!lightbox;
 
-  // pick random ascii art
-  useEffect(() => {
-    // if (count % 10 == 0) {
-    setSelectedAscii(asciiList[Math.floor(Math.random() * asciiList.length)]);
-    //}
+  const closeExpanded = useCallback(() => {
+    setExpandWindow("");
+    setSelectProject("");
+    setSelectExperience("");
   }, []);
 
-  useEffect(() => {
-    fetchNowPlaying().then((data) => setNowPlaying(data));
-  }, []);
-
-  useEffect(() => {
-    fetchLeetCode().then((data) => setLeetCode(data));
-  }, []);
-
-  // update time every second
-  useEffect(() => {
-    setInterval(() => {
-      setTime(new Date());
-    }, 1000);
-  }, []);
-
-  // handle keyboard navigation between list of exp & projs
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (isResumeOpen || isMediaPlayerOpen) return;
-
-      if (selectedWindow === "me") {
-        if (e.key === "Enter") {
-          setExpandWindow("me");
-        }
-      }
-      if (expandWindow === "me") {
-        if (e.key === "Enter") {
-          setExpandWindow("");
-        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-          e.preventDefault();
-          if (meWindowRef.current) {
-            const scrollAmount = 50; // pixels to scroll
-            if (e.key === "ArrowUp") {
-              meWindowRef.current.scrollTop -= scrollAmount;
-            } else {
-              meWindowRef.current.scrollTop += scrollAmount;
-            }
-          }
-        }
-      }
-      if (selectedWindow === "music") {
-        if (e.key === "Enter") {
-          setExpandWindow("music");
-        }
-      }
-      if (expandWindow === "music") {
-        if (e.key === "Enter") {
-          setExpandWindow("");
-        }
-      }
-      if (selectedWindow === "experience") {
-        if (selectExperience) {
-          // Navigation within expanded experience (for links)
-          const selectedExperienceData = experiencesData.find(
-            (exp) => exp.title === selectExperience
-          );
-          if (selectedExperienceData) {
-            const totalItems = selectedExperienceData.links.length + 1; // +1 for "back to experiences" button
-
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSelectedExperienceLinkIndex(
-                (prev) => (prev - 1 + totalItems) % totalItems
-              );
-            } else if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSelectedExperienceLinkIndex((prev) => (prev + 1) % totalItems);
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              if (
-                selectedExperienceLinkIndex <
-                selectedExperienceData.links.length
-              ) {
-                // Navigate to selected link
-                window.open(
-                  selectedExperienceData.links[selectedExperienceLinkIndex].url,
-                  "_blank"
-                );
-              } else {
-                // "back to experiences" button selected
-                setSelectExperience("");
-                setExpandWindow("");
-              }
-            }
-          }
-        } else {
-          // Navigation between experiences (existing code)
-          if (e.key === "ArrowUp") {
-            setExperienceIndex((prev) =>
-              prev === 0 ? experiencesData.length - 1 : prev - 1
-            );
-          } else if (e.key === "ArrowDown") {
-            setExperienceIndex((prev) => (prev + 1) % experiencesData.length);
-          } else if (e.key === "Enter") {
-            setSelectExperience(experiencesData[experienceIndex].title);
-            console.log("hello");
-            setExpandWindow("experience");
-          }
-        }
-      } else if (selectedWindow === "projects") {
-        if (selectProject) {
-          // Navigation within expanded project (for links)
-          const selectedProjectData = projectsData.find(
-            (p) => p.title === selectProject
-          );
-          if (selectedProjectData) {
-            const totalItems = selectedProjectData.links.length + 1; // +1 for "back to projects" button
-
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSelectedLinkIndex(
-                (prev) => (prev - 1 + totalItems) % totalItems
-              );
-            } else if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSelectedLinkIndex((prev) => (prev + 1) % totalItems);
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              if (selectedLinkIndex < selectedProjectData.links.length) {
-                // Navigate to selected link
-                window.open(
-                  selectedProjectData.links[selectedLinkIndex].url,
-                  "_blank"
-                );
-              } else {
-                // "back to projects" button selected
-                setSelectProject("");
-                setExpandWindow("");
-              }
-            }
-          }
-        } else {
-          // Navigation between projects (existing code)
-          if (e.key === "ArrowUp") {
-            setProjectIndex((prev) =>
-              prev === 0 ? projectsData.length - 1 : prev - 1
-            );
-          } else if (e.key === "ArrowDown") {
-            setProjectIndex((prev) => (prev + 1) % projectsData.length);
-          } else if (e.key === "Enter") {
-            setSelectProject(projectsData[projectIndex].title);
-            setExpandWindow("projects");
-          }
-        }
-      }
-      if (selectedWindow === "leetcode") {
-        if (e.key === "Enter") {
-          setExpandWindow("leetcode");
-        }
-      }
-      if (expandWindow === "leetcode") {
-        if (e.key === "Enter") {
-          setExpandWindow("");
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    selectedWindow,
-    expandWindow,
-    experienceIndex,
-    projectIndex,
-    selectProject,
-    selectedLinkIndex,
-    selectExperience,
-    selectedExperienceLinkIndex,
-    isResumeOpen,
-    isMediaPlayerOpen,
-  ]);
-
-  // Reset selected link index when project changes - default to "back" button
-  useEffect(() => {
-    if (selectProject) {
-      const selectedProjectData = projectsData.find(
-        (p) => p.title === selectProject
-      );
-      if (selectedProjectData) {
-        // Set to the "back" button index (which is after all links)
-        setSelectedLinkIndex(selectedProjectData.links.length);
-      }
-    } else {
-      setSelectedLinkIndex(0);
-    }
-  }, [selectProject]);
-
-  // Reset selected experience link index when experience changes - default to "back" button
-  useEffect(() => {
-    if (selectExperience) {
-      const selectedExperienceData = experiencesData.find(
-        (exp) => exp.title === selectExperience
-      );
-      if (selectedExperienceData) {
-        // Set to the "back" button index (which is after all links)
-        setSelectedExperienceLinkIndex(selectedExperienceData.links.length);
-      }
-    } else {
-      setSelectedExperienceLinkIndex(0);
-    }
-  }, [selectExperience]);
-
-  // Spotify functions
-  async function fetchNowPlaying() {
-    const res = await fetch("/api/now-playing");
-    if (!res.ok) {
-      console.error(await res.text());
-      return null;
-    }
-    return await res.json();
-  }
-
-  async function fetchLeetCode() {
-    const res = await fetch("/api/leetcode");
-    if (!res.ok) {
-      console.error(await res.text());
-      return null;
-    }
-    return await res.json();
-  }
-
-  useEffect(() => {
-    const interval = setInterval(async () => {
-      const now = await fetchNowPlaying();
-      setNowPlaying(now);
-    }, 60000); // every minute
-
-    // Cleanup function to clear the interval when the component unmounts
-    return () => clearInterval(interval);
-  }, []); // Empty dependency array ensures this runs only once on mount
-
-  useEffect(() => {
-    async function fetchTopTracks() {
-      const res = await fetch("/api/top-tracks"); // on Vercel this resolves to your function
-      if (!res.ok) {
-        console.error(await res.text());
-        return null;
-      }
-      return await res.json();
-    }
-
-    // Wrap the async call in a function and invoke it
-    (async () => {
-      const top = await fetchTopTracks();
-      setTopTracks(top);
-    })();
-  }, []);
-
-  // ask question to Gemini with client-side streaming
-  // Replace the existing askQuestion function (lines 276-314)
-  async function askQuestion(q: string, onChunk: (chunk: string) => void) {
-    // Build the conversation history including the new question
-    const messages = [...chatHistory, { role: "user" as const, content: q }];
-
-    const res = await fetch("/api/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages }), // Send full conversation instead of just question
-    });
-
-    const data = await res.json();
-    
-    // Handle error responses (including rate limiting)
-    if (!res.ok) {
-      const errorMessage = data.answer || "something went wrong. try again in a moment.";
-      onChunk(errorMessage);
-      // Don't update chat history on error
-      return;
-    }
-    
-    const fullResponse = data.answer;
-    
-    if (!fullResponse) {
-      onChunk("hmm, i didn't get a response. try again?");
-      return;
-    }
-
-    // Stream the response word by word for that authentic feel
-    const words = fullResponse.split(" ");
-
-    for (let i = 0; i < words.length; i++) {
-      const word = words[i];
-      const chunk = (i === 0 ? "" : " ") + word;
-      onChunk(chunk);
-
-      // Variable delay based on word length and punctuation for natural feel
-      let delay = 25 + Math.random() * 25; // Base 25-50ms
-
-      // Longer pause after punctuation
-      if (word.includes(".") || word.includes("!") || word.includes("?")) {
-        delay += 200 + Math.random() * 100;
-      } else if (word.includes(",") || word.includes(";")) {
-        delay += 100 + Math.random() * 50;
-      }
-
-      // Shorter delay for short words
-      if (word.length <= 2) {
-        delay *= 0.7;
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    }
-
-    // After streaming is complete, update chat history
-    setChatHistory((prev) => [
-      ...prev,
-      { role: "user", content: q },
-      { role: "assistant", content: fullResponse },
-    ]);
-  }
-
-  // handle command input
-  const handleCommand = async (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && command) {
-      setLastCommand(command);
-      setResponse(""); // Clear previous response
-      setCommand("");
-
-      // Stream the response
-      try {
-        await askQuestion(command, (chunk: string) => {
-          setResponse((prev) => prev + chunk);
-        });
-      } catch (error) {
-        console.error("Error streaming response:", error);
-        setResponse("sorry, something went wrong. try again?");
-      }
-    }
+  const openWindow = (id: WindowId) => {
+    setSelectedWindow(id);
+    setExpandWindow(id);
   };
 
-  useEffect(() => {
-    if (selectedWindow === "cli") {
-      inputRef.current?.focus();
-    } else {
-      inputRef.current?.blur();
-    }
-  }, [selectedWindow]);
+  const openExperience = (index: number) => {
+    setSelectedWindow("experience");
+    setExperienceIndex(index);
+    setSelectExperience(experiencesData[index].title);
+    setExpandWindow("experience");
+  };
 
-  // Auto-focus the expanded me window for keyboard navigation
-  useEffect(() => {
-    if (expandWindow === "me" && meWindowRef.current) {
-      meWindowRef.current.focus();
-    }
-  }, [expandWindow]);
+  const openProject = (index: number) => {
+    setSelectedWindow("projects");
+    setProjectIndex(index);
+    setSelectProject(projectsData[index].title);
+    setExpandWindow("projects");
+  };
 
-  // theme toggle
+  // ---------- data ----------
   useEffect(() => {
-    const handler = () =>
-      setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+    const loadNowPlaying = () =>
+      getJson<NowPlayingData>("/api/now-playing").then(setNowPlaying);
+    loadNowPlaying();
+    getJson<LeetCodeData>("/api/leetcode").then(setLeetCode);
+    getJson<TopTracksData>("/api/top-tracks").then(setTopTracks);
+    const interval = setInterval(loadNowPlaying, 60_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // ---------- theme ----------
+  useEffect(() => {
+    const handler = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
     window.addEventListener("toggleTheme", handler);
     return () => window.removeEventListener("toggleTheme", handler);
   }, []);
@@ -440,136 +136,189 @@ const App = () => {
   useEffect(() => {
     try {
       localStorage.setItem("theme", theme);
-    } catch {}
-  }, [theme]);
+    } catch {
+      /* private mode */
+    }
+    document.documentElement.style.background = isDark ? "#05070d" : "#f4f1ea";
+  }, [theme, isDark]);
 
-  const isDark = theme === "dark";
-  const windowThemeClass = isDark
-    ? "bg-black/80 border border-gray-700"
-    : "bg-[#F6F6F6]/90 border border-gray-300";
-  const gridThemeClass = isDark
-    ? "bg-gray-900/40 border border-gray-700"
-    : "bg-gray-100/60 border border-gray-300";
-  const overlayThemeClass = isDark
-    ? "bg-black/90 border border-gray-700"
-    : "bg-white border border-gray-300";
-  const headerClass = (selected: boolean) =>
-    isDark
-      ? selected
-        ? "bg-white text-black"
-        : "bg-gray-400 text-black"
-      : selected
-      ? "bg-gray-400 text-black"
-      : "bg-gray-200 text-black";
+  // ---------- taskbar events ----------
+  useEffect(() => {
+    const openTimer = () => {
+      setIsTimerOpen(true);
+      setSelectedWindow("timer");
+    };
+    const openResume = () => {
+      setIsMediaPlayerOpen(false);
+      setIsResumeOpen(true);
+    };
+    const openMedia = () => {
+      setIsResumeOpen(false);
+      setIsMediaPlayerOpen(true);
+    };
+    window.addEventListener("openTimer", openTimer);
+    window.addEventListener("openResume", openResume);
+    window.addEventListener("openMedia", openMedia);
+    return () => {
+      window.removeEventListener("openTimer", openTimer);
+      window.removeEventListener("openResume", openResume);
+      window.removeEventListener("openMedia", openMedia);
+    };
+  }, []);
 
-  const focusInput = () => {
-    inputRef.current?.focus();
-  };
+  // reset link focus to the "back" row whenever a detail view opens
+  useEffect(() => {
+    const p = projectsData.find((x) => x.title === selectProject);
+    setSelectedLinkIndex(p ? linksOf(p).length : 0);
+  }, [selectProject]);
 
   useEffect(() => {
-    // keyboard navigation between for windows using < and >
+    const x = experiencesData.find((e) => e.title === selectExperience);
+    setSelectedExperienceLinkIndex(x ? linksOf(x).length : 0);
+  }, [selectExperience]);
 
-    if (isResumeOpen || isMediaPlayerOpen) return;
+  // ---------- keyboard: window manager ----------
+  useEffect(() => {
+    if (overlayOpen) return;
 
-    const windowOrder = isTimerOpen
+    const order: WindowId[] = isTimerOpen
       ? ["me", "experience", "projects", "music", "timer", "cli"]
       : ["me", "experience", "projects", "music", "leetcode", "cli"];
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (expandWindow) return;
+      if (e.key === "Escape" && expandWindow) {
+        e.preventDefault();
+        closeExpanded();
+        return;
+      }
+      if (isTypingTarget(e)) return;
 
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        const currentIndex = windowOrder.indexOf(selectedWindow);
-        let nextIndex;
+      // move between windows
+      if (!expandWindow && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        const i = order.indexOf(selectedWindow);
+        const step = e.key === "ArrowRight" ? 1 : -1;
+        setSelectedWindow(order[(i + step + order.length) % order.length]);
+        return;
+      }
 
-        if (e.key === "ArrowRight") {
-          nextIndex = (currentIndex + 1) % windowOrder.length;
-        } else {
-          // ArrowLeft
-          nextIndex =
-            (currentIndex - 1 + windowOrder.length) % windowOrder.length;
+      if (selectedWindow === "me" || selectedWindow === "music" || selectedWindow === "leetcode") {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (expandWindow) closeExpanded();
+          else setExpandWindow(selectedWindow);
         }
+        if (expandWindow === "me" && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          meWindowRef.current?.scrollBy({ top: e.key === "ArrowUp" ? -60 : 60 });
+        }
+        return;
+      }
 
-        setSelectedWindow(windowOrder[nextIndex]);
+      if (selectedWindow === "cli" && e.key === "Enter" && !expandWindow) {
+        e.preventDefault();
+        setExpandWindow("cli");
+        return;
+      }
+
+      const lists = {
+        experience: {
+          data: experiencesData,
+          index: experienceIndex,
+          setIndex: setExperienceIndex,
+          selected: selectExperience,
+          linkIndex: selectedExperienceLinkIndex,
+          setLinkIndex: setSelectedExperienceLinkIndex,
+          open: openExperience,
+        },
+        projects: {
+          data: projectsData,
+          index: projectIndex,
+          setIndex: setProjectIndex,
+          selected: selectProject,
+          linkIndex: selectedLinkIndex,
+          setLinkIndex: setSelectedLinkIndex,
+          open: openProject,
+        },
+      } as const;
+
+      if (selectedWindow !== "experience" && selectedWindow !== "projects") return;
+      const list = lists[selectedWindow];
+      const n = list.data.length;
+
+      if (list.selected) {
+        const entry = list.data.find((d) => d.title === list.selected);
+        if (!entry) return;
+        const links = linksOf(entry);
+        const total = links.length + 1; // + "back"
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          const step = e.key === "ArrowDown" ? 1 : -1;
+          list.setLinkIndex((list.linkIndex + step + total) % total);
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          const i = list.data.indexOf(entry as never);
+          list.open((i + (e.key === "ArrowRight" ? 1 : -1) + n) % n);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          if (list.linkIndex < links.length) {
+            window.open(links[list.linkIndex].url, "_blank", "noopener");
+          } else {
+            closeExpanded();
+          }
+        }
+      } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        list.setIndex((list.index + step + n) % n);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        list.open(list.index);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
 
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [
-    selectedWindow,
-    expandWindow,
-    isTimerOpen,
-    isResumeOpen,
-    isMediaPlayerOpen,
-  ]);
-
-  // Handle closing timer when it's the selected window
+  // ---------- timer ----------
   useEffect(() => {
     if (!isTimerOpen && selectedWindow === "timer") {
       setSelectedWindow("music");
-      setExpandWindow("");
+      if (expandWindow === "timer") setExpandWindow("");
     }
-  }, [isTimerOpen, selectedWindow]);
+  }, [isTimerOpen, selectedWindow, expandWindow]);
 
-  useEffect(() => {
-    let interval: number;
-
-    if (isTimerRunning && (timerMinutes > 0 || timerSeconds > 0)) {
-      interval = setInterval(() => {
-        if (timerSeconds > 0) {
-          setTimerSeconds(timerSeconds - 1);
-        } else if (timerMinutes > 0) {
-          setTimerMinutes(timerMinutes - 1);
-          setTimerSeconds(59);
-        }
-      }, 1000);
-    } else if (isTimerRunning && timerMinutes === 0 && timerSeconds === 0) {
-      // Timer finished
-      setIsTimerRunning(false);
-      playNotificationSound();
-      handleTimerComplete();
-    }
-
-    return () => clearInterval(interval);
-  }, [isTimerRunning, timerMinutes, timerSeconds]);
-
-  // Add timer helper functions
   const playNotificationSound = () => {
-    // Create audio context for notification sound
-    const audioContext = new (window.AudioContext ||
-      (window as any).webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-
-    oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
-    oscillator.frequency.setValueAtTime(600, audioContext.currentTime + 0.1);
-    oscillator.frequency.setValueAtTime(800, audioContext.currentTime + 0.2);
-
-    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(
-      0.01,
-      audioContext.currentTime + 0.5
-    );
-
-    oscillator.start(audioContext.currentTime);
-    oscillator.stop(audioContext.currentTime + 0.5);
+    try {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.setValueAtTime(800, ctx.currentTime);
+      osc.frequency.setValueAtTime(600, ctx.currentTime + 0.1);
+      osc.frequency.setValueAtTime(800, ctx.currentTime + 0.2);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.5);
+    } catch {
+      /* audio blocked */
+    }
   };
 
   const handleTimerComplete = () => {
     if (timerMode === "work") {
-      setPomodoroCount((prev) => prev + 1);
-      if (pomodoroCount + 1 >= 4) {
+      const done = pomodoroCount + 1;
+      if (done >= 4) {
         setTimerMode("longBreak");
         setTimerMinutes(15);
         setPomodoroCount(0);
       } else {
+        setPomodoroCount(done);
         setTimerMode("break");
         setTimerMinutes(5);
       }
@@ -580,6 +329,25 @@ const App = () => {
     setTimerSeconds(0);
   };
 
+  useEffect(() => {
+    if (!isTimerRunning) return;
+    if (timerMinutes === 0 && timerSeconds === 0) {
+      setIsTimerRunning(false);
+      playNotificationSound();
+      handleTimerComplete();
+      return;
+    }
+    const t = setTimeout(() => {
+      if (timerSeconds > 0) setTimerSeconds(timerSeconds - 1);
+      else {
+        setTimerMinutes(timerMinutes - 1);
+        setTimerSeconds(59);
+      }
+    }, 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTimerRunning, timerMinutes, timerSeconds]);
+
   const startTimer = () => setIsTimerRunning(true);
   const pauseTimer = () => setIsTimerRunning(false);
   const resetTimer = () => {
@@ -589,1805 +357,865 @@ const App = () => {
     setTimerMode("work");
     setPomodoroCount(0);
   };
-
   const setCustomTimer = (minutes: number) => {
     setCustomMinutes(minutes);
     setTimerMinutes(minutes);
     setTimerSeconds(0);
     setIsTimerRunning(false);
+    setTimerMode("work");
   };
 
-  // Add event listener for taskbar timer button
+  const timerTotal =
+    (timerMode === "work" ? customMinutes : timerMode === "break" ? 5 : 15) * 60;
+  const timerLeft = timerMinutes * 60 + timerSeconds;
+  const timerProgress = Math.min(1, Math.max(0, 1 - timerLeft / timerTotal));
+  const timerLabel = timerMode === "work" ? "focus" : timerMode === "break" ? "short break" : "long break";
+  const clock = `${String(timerMinutes).padStart(2, "0")}:${String(timerSeconds).padStart(2, "0")}`;
+
   useEffect(() => {
-    const handleOpenTimer = () => {
-      setIsTimerOpen(true);
-      setSelectedWindow("timer");
-    };
-
-    window.addEventListener("openTimer", handleOpenTimer);
-    return () => window.removeEventListener("openTimer", handleOpenTimer);
-  }, []);
-
-  // Add event listener for taskbar resume button
-  useEffect(() => {
-    const handleOpenResume = () => {
-      setIsResumeOpen(true);
-    };
-
-    window.addEventListener("openResume", handleOpenResume);
-    return () => window.removeEventListener("openResume", handleOpenResume);
-  }, []);
-
-  // Add event listener for taskbar media player button
-  useEffect(() => {
-    const handleOpenMedia = () => {
-      setIsMediaPlayerOpen(true);
-    };
-
-    window.addEventListener("openMedia", handleOpenMedia);
-    return () => window.removeEventListener("openMedia", handleOpenMedia);
-  }, []);
-
-  // Handle keyboard navigation for resume overlay
-  useEffect(() => {
-    if (!isResumeOpen) return;
-
-    setIsMediaPlayerOpen(false);
-
-    const handleResumeKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsResumeOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleResumeKeyDown);
-    return () => window.removeEventListener("keydown", handleResumeKeyDown);
-  }, [isResumeOpen]);
-
-  // Handle keyboard navigation for media player overlay
-  useEffect(() => {
-    if (!isMediaPlayerOpen) return;
-
-    setIsResumeOpen(false);
-
-    const handleMediaKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsMediaPlayerOpen(false);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setCurrentVideoIndex(
-          (prev) => (prev - 1 + videos.length) % videos.length
-        );
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        setCurrentVideoIndex((prev) => (prev + 1) % videos.length);
-      } else if (e.key >= "1" && e.key <= "9") {
-        const index = parseInt(e.key) - 1;
-        if (index < videos.length) {
-          setCurrentVideoIndex(index);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleMediaKeyDown);
-    return () => window.removeEventListener("keydown", handleMediaKeyDown);
-  }, [isMediaPlayerOpen, videos.length]);
-
-  // Prevent background scrolling when window is expanded on mobile
-  useEffect(() => {
-    if (expandWindow) {
-      // Lock body scroll
-      document.body.style.overflow = "hidden";
-      document.body.style.position = "fixed";
-      document.body.style.width = "100%";
-    } else {
-      // Unlock body scroll
-      document.body.style.overflow = "";
-      document.body.style.position = "";
-      document.body.style.width = "";
-    }
-
-    // Cleanup on unmount
-    return () => {
-      document.body.style.overflow = "";
-      document.body.style.position = "";
-      document.body.style.width = "";
-    };
-  }, [expandWindow]);
-
-  // Add this new state variable for expanded timer navigation (near the other timer states around line 45)
-  const [selectedExpandedTimerButton, setSelectedExpandedTimerButton] =
-    useState(0);
-  // 0-2: start/pause, reset, and exit buttons, 3-7: custom timer buttons (5m, 15m, 30m, 45m, 60m)
-
-  // Update the existing timer keyboard navigation useEffect to handle both compact and expanded modes
-  useEffect(() => {
-    if (selectedWindow !== "timer") return;
+    if (selectedWindow !== "timer" || overlayOpen) return;
 
     const handleTimerKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e)) return;
       if (expandWindow === "timer") {
-        // Expanded timer navigation with two levels: start/reset/exit (0-2) and custom timers (3-7)
-        if (e.key === "ArrowUp") {
+        const b = selectedExpandedTimerButton;
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
           e.preventDefault();
-          // Move between levels: if in custom timers (3-7), go to start/reset/exit level
-          if (selectedExpandedTimerButton >= 3) {
-            setSelectedExpandedTimerButton(0); // Go to start button
-          } else {
-            // If in start/reset/exit level, go to custom timers
-            setSelectedExpandedTimerButton(3); // Go to first custom timer (5m)
-          }
-        } else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          // Move between levels: if in start/reset/exit (0-2), go to custom timers
-          if (selectedExpandedTimerButton <= 2) {
-            setSelectedExpandedTimerButton(3); // Go to first custom timer (5m)
-          } else {
-            // If in custom timers, go to start/reset/exit level
-            setSelectedExpandedTimerButton(0); // Go to start button
-          }
+          setSelectedExpandedTimerButton(b >= 3 ? 0 : 3);
         } else if (e.key === "ArrowLeft") {
           e.preventDefault();
-          if (selectedExpandedTimerButton <= 2) {
-            // Navigate within start/reset/exit level (0-2)
-            setSelectedExpandedTimerButton((prev) => (prev - 1 + 3) % 3);
-          } else {
-            // Navigate within custom timer level (3-7)
-            setSelectedExpandedTimerButton((prev) => Math.max(3, prev - 1));
-          }
+          setSelectedExpandedTimerButton(b <= 2 ? (b + 2) % 3 : Math.max(3, b - 1));
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
-          if (selectedExpandedTimerButton <= 2) {
-            // Navigate within start/reset/exit level (0-2)
-            setSelectedExpandedTimerButton((prev) => (prev + 1) % 3);
-          } else {
-            // Navigate within custom timer level (3-7)
-            setSelectedExpandedTimerButton((prev) => Math.min(7, prev + 1));
-          }
+          setSelectedExpandedTimerButton(b <= 2 ? (b + 1) % 3 : Math.min(7, b + 1));
         } else if (e.key === "Enter") {
           e.preventDefault();
-          if (selectedExpandedTimerButton === 0) {
-            isTimerRunning ? pauseTimer() : startTimer();
-          } else if (selectedExpandedTimerButton === 1) {
-            resetTimer();
-          } else if (selectedExpandedTimerButton === 2) {
-            setExpandWindow(""); // Exit expanded view
-          } else {
-            // Custom timer buttons (3-7 correspond to [5, 15, 30, 45, 60])
-            const customTimes = [5, 15, 30, 45, 60];
-            const timeIndex = selectedExpandedTimerButton - 3;
-            setCustomTimer(customTimes[timeIndex]);
-          }
+          if (b === 0) (isTimerRunning ? pauseTimer : startTimer)();
+          else if (b === 1) resetTimer();
+          else if (b === 2) setExpandWindow("");
+          else setCustomTimer(CUSTOM_TIMES[b - 3]);
         }
-      } else {
-        // Compact timer navigation (existing code)
-        if (e.key === "ArrowUp") {
+      } else if (!expandWindow) {
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
           e.preventDefault();
-          setSelectedTimerButton((prev) => (prev - 1 + 3) % 3); // Navigate through 0, 1, 2
-        } else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          setSelectedTimerButton((prev) => (prev + 1) % 3); // Navigate through 0, 1, 2
+          const step = e.key === "ArrowDown" ? 1 : 2;
+          setSelectedTimerButton((prev) => (prev + step) % 3);
         } else if (e.key === "Enter") {
           e.preventDefault();
-          if (selectedTimerButton === 0) {
-            isTimerRunning ? pauseTimer() : startTimer();
-          } else if (selectedTimerButton === 1) {
-            resetTimer();
-          } else if (selectedTimerButton === 2) {
-            setExpandWindow("timer"); // Open edit mode
-          }
+          if (selectedTimerButton === 0) (isTimerRunning ? pauseTimer : startTimer)();
+          else if (selectedTimerButton === 1) resetTimer();
+          else setExpandWindow("timer");
         }
       }
     };
 
     window.addEventListener("keydown", handleTimerKeyDown);
     return () => window.removeEventListener("keydown", handleTimerKeyDown);
-  }, [
-    selectedWindow,
-    selectedTimerButton,
-    selectedExpandedTimerButton,
-    isTimerRunning,
-    expandWindow,
-  ]);
+  });
 
-  // Add effect to listen for OS theme changes
+  // ---------- overlays ----------
   useEffect(() => {
-    if (typeof window !== "undefined" && window.matchMedia) {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    if (!isResumeOpen && !isMediaPlayerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsResumeOpen(false);
+        setIsMediaPlayerOpen(false);
+      } else if (isMediaPlayerOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault();
+        const step = e.key === "ArrowRight" ? 1 : -1;
+        setCurrentVideoIndex((prev) => (prev + step + videos.length) % videos.length);
+      } else if (isMediaPlayerOpen && e.key >= "1" && e.key <= "9") {
+        const i = parseInt(e.key) - 1;
+        if (i < videos.length) setCurrentVideoIndex(i);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isResumeOpen, isMediaPlayerOpen]);
 
-      const handleChange = (e: MediaQueryListEvent) => {
-        // Only update theme if user hasn't manually set a preference
-        const savedTheme = localStorage.getItem("theme");
-        if (!savedTheme) {
-          setTheme(e.matches ? "dark" : "light");
-        }
-      };
+  // photo viewer: ← → to browse, Escape to close
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      const n = lightbox.photos.length;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setLightbox(null);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const step = e.key === "ArrowRight" ? 1 : -1;
+        setLightbox({ ...lightbox, index: (lightbox.index + step + n) % n });
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [lightbox]);
 
-      // Listen for changes in OS theme preference
-      mediaQuery.addEventListener("change", handleChange);
+  // lock page scroll behind an expanded window on phones
+  useEffect(() => {
+    const lock = !!expandWindow && window.matchMedia("(max-width: 1023px)").matches;
+    document.body.style.overflow = lock ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [expandWindow]);
 
-      return () => mediaQuery.removeEventListener("change", handleChange);
-    }
+  useEffect(() => {
+    if (expandWindow === "me") meWindowRef.current?.focus({ preventScroll: true });
+  }, [expandWindow]);
+
+  // follow the OS theme until someone picks one
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => {
+      if (!localStorage.getItem("theme")) setTheme(e.matches ? "dark" : "light");
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  // ---------- pieces ----------
+  const hidden = !!expandWindow;
+  const expandedClass =
+    "w-full h-full max-h-[calc(100dvh-6.5rem)] lg:max-h-none overflow-y-auto overscroll-contain";
+
+  const identity = (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 sm:gap-6 px-4 py-4">
+      <p
+        aria-hidden
+        className="ascii-reveal text-[3.2px] sm:text-[4px] leading-[1.15] whitespace-pre text-center text-[var(--ink)] opacity-90 select-none"
+      >
+        {selectedAscii}
+      </p>
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-[var(--accent)] text-xs sm:text-sm lg:text-lg break-all">
+          heidynayeli<span className="text-[var(--faint)]">@</span>MacbookPro
+        </p>
+        <a
+          href="mailto:heidynayeli8@gmail.com"
+          className="block text-[10px] lg:text-sm mb-2 truncate hover:text-[var(--accent)] transition-colors"
+        >
+          heidynayeli8@gmail.com
+        </a>
+        <dl className="text-xs lg:text-sm grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pl-1">
+          <dt className="text-[var(--faint)]">role</dt>
+          <dd>Full-Stack</dd>
+          <dt className="text-[var(--faint)]">study</dt>
+          <dd>CS @ Brandeis</dd>
+          <dt className="text-[var(--faint)]">grad</dt>
+          <dd>May 2028</dd>
+          <dt className="text-[var(--faint)]">home</dt>
+          <dd>Waltham, MA</dd>
+          <dt className="text-[var(--faint)]">time</dt>
+          <dd className="tabular-nums">{time.toLocaleTimeString()}</dd>
+        </dl>
+      </div>
+    </div>
+  );
+
+  const renderList = (kind: "experience" | "projects", expanded = false) => {
+    const data: readonly Entry[] = kind === "experience" ? experiencesData : projectsData;
+    const active = kind === "experience" ? experienceIndex : projectIndex;
+    const open = kind === "experience" ? openExperience : openProject;
+    return (
+      <ul className={`px-4 py-3 space-y-2.5 lg:space-y-2 ${expanded ? "max-w-2xl mx-auto" : ""}`}>
+        {data.map((item, index) => (
+          <li key={item.title}>
+            <button
+              type="button"
+              className="row-link text-sm lg:text-[0.95rem] leading-snug"
+              data-active={index === active}
+              onMouseEnter={() =>
+                kind === "experience" ? setExperienceIndex(index) : setProjectIndex(index)
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                open(index);
+              }}
+            >
+              <span className="label">{item.title}</span>
+              {index === active && (
+                <span className="caret" aria-hidden>
+                  ❮
+                </span>
+              )}
+              {expanded && (
+                <span className="block text-xs font-normal text-[var(--muted)] mt-0.5">
+                  {item.date}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  const renderDetail = (kind: "experience" | "projects") => {
+    const data: readonly Entry[] = kind === "experience" ? experiencesData : projectsData;
+    const title = kind === "experience" ? selectExperience : selectProject;
+    const linkIndex = kind === "experience" ? selectedExperienceLinkIndex : selectedLinkIndex;
+    const open = kind === "experience" ? openExperience : openProject;
+    const i = data.findIndex((d) => d.title === title);
+    const entry = data[i];
+    if (!entry) return <p className="p-4">not found.</p>;
+    const prev = (i - 1 + data.length) % data.length;
+    const next = (i + 1) % data.length;
+    const backLabel = kind === "experience" ? "back to experiences" : "back to projects";
+
+    return (
+      <article key={entry.title} className="msg-in max-w-2xl mx-auto px-4 py-5 lg:py-8">
+        <div className="overflow-hidden rounded-lg bg-[var(--track)]">
+          <img
+            src={entry.image}
+            alt={entry.title}
+            className={`fade-img w-full h-48 lg:h-60 ${
+              kind === "experience" ? "object-cover" : "object-contain"
+            }`}
+          />
+        </div>
+        <p className="mt-5 text-xs text-[var(--muted)]">{entry.date}</p>
+        <h2 className="mt-1 text-lg lg:text-xl font-bold leading-snug text-balance">
+          {entry.title}
+        </h2>
+        {"summary" in entry && entry.summary ? (
+          <p className="mt-2 text-sm lg:text-[0.95rem] leading-relaxed text-[var(--accent)]">
+            {entry.summary}
+          </p>
+        ) : null}
+        <div className="mt-3 space-y-3 text-sm lg:text-[0.95rem] leading-relaxed text-[var(--ink)]">
+          {entry.description.split(/\n\s*\n/).map((para) => (
+            <p key={para.slice(0, 24)}>{para}</p>
+          ))}
+        </div>
+
+        {"gallery" in entry && entry.gallery?.length ? (
+          <div className="mt-6">
+            <h3 className="text-xs text-[var(--muted)]">photos</h3>
+            <ul className="mt-2 grid grid-cols-3 gap-2">
+              {entry.gallery.map((photo: Photo, i: number, photos: Photo[]) => (
+                <li key={photo.src}>
+                  <button
+                    type="button"
+                    aria-label={`View photo: ${photo.caption}`}
+                    className="group block w-full overflow-hidden rounded-md border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors"
+                    onClick={() => setLightbox({ photos, index: i })}
+                  >
+                    <img
+                      src={photo.thumb}
+                      alt={photo.alt}
+                      loading="lazy"
+                      className="fade-img aspect-[4/3] w-full object-cover transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04]"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {"stack" in entry && entry.stack?.length ? (
+          <div className="mt-5">
+            <h3 className="text-xs text-[var(--muted)]">tech stack</h3>
+            <ul className="mt-1.5 space-y-0.5 text-sm">
+              {entry.stack.map((tech: string) => (
+                <li key={tech} className="flex gap-2">
+                  <span className="text-[var(--accent)]" aria-hidden>
+                    -
+                  </span>
+                  <span>{tech}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          {linksOf(entry).map((link, index) => (
+              <a
+                key={link.name}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-active={index === linkIndex}
+                className="chip inline-flex items-center gap-1.5 px-2.5 py-1 text-sm"
+              >
+                {link.name}
+                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden />
+              </a>
+            ))}
+        </div>
+
+        <div className="mt-8 flex items-center justify-between gap-4 text-sm border-t border-[var(--line)] pt-4">
+          <button
+            type="button"
+            className="row-link w-auto text-[var(--muted)]"
+            data-active={linkIndex === linksOf(entry).length}
+            onClick={closeExpanded}
+          >
+            <span className="label">{backLabel}</span>
+            {linkIndex === linksOf(entry).length && (
+              <span className="caret" aria-hidden>
+                ❮
+              </span>
+            )}
+          </button>
+          <div className="flex gap-2 shrink-0">
+            <button
+              type="button"
+              className="chip px-2 py-0.5"
+              aria-label={`Previous: ${data[prev].title}`}
+              onClick={() => open(prev)}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="chip px-2 py-0.5"
+              aria-label={`Next: ${data[next].title}`}
+              onClick={() => open(next)}
+            >
+              →
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  const timerButtons = (expanded: boolean) => {
+    const sel = expanded ? selectedExpandedTimerButton : selectedTimerButton;
+    const items = [
+      {
+        label: isTimerRunning ? "pause" : "start",
+        icon: isTimerRunning ? Pause : Play,
+        run: isTimerRunning ? pauseTimer : startTimer,
+      },
+      { label: "reset", icon: RotateCcw, run: resetTimer },
+      expanded
+        ? { label: "exit", icon: X, run: () => setExpandWindow("") }
+        : { label: "edit", icon: Pencil, run: () => openWindow("timer") },
+    ];
+    return items.map(({ label, icon: Icon, run }, i) => (
+      <button
+        key={label}
+        type="button"
+        data-active={sel === i}
+        className={`chip flex items-center gap-2 ${expanded ? "px-4 py-2" : "px-2.5 py-1 text-sm"}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          run();
+        }}
+      >
+        <Icon className={expanded ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden />
+        {label}
+      </button>
+    ));
+  };
 
   return (
     <div
-      className={`${
-        isDark
-          ? "bg-black text-white lg:bg-[url('/backgroundb.png')]"
-          : "bg-white text-black lg:bg-[url('/background.png')]"
-      } min-h-screen w-screen flex items-center justify-center py-6 pb-24 lg:py-8 lg:pb-20 bg-fixed bg-cover bg-center overscroll-none`}
+      className={`theme-${theme} ${
+        isDark ? "bg-[#05070d] text-white" : "bg-[#f4f1ea] text-black"
+      } relative min-h-dvh w-full flex items-center justify-center px-2 pt-4 pb-24 lg:px-6 lg:py-8 lg:pb-20 overscroll-none`}
     >
-      {/* Bento box grid */}
-      <div
-        className={`relative grid grid-cols-2 lg:grid-cols-4 lg:row-span-4 w-full mx-1 gap-2 rounded-2xl p-1.5 ${gridThemeClass} max-w-6xl lg:justify-center lg:min-h-[70vh] ${
-          isDark ? "shadow-xl" : "shadow-sm"
-        }`}
+      <AsciiSky theme={theme} />
+
+      <main
+        aria-label="Heidy Nayeli Naranjo's portfolio"
+        className="relative z-10 grid grid-cols-2 lg:grid-cols-4 w-full gap-2 rounded-2xl p-1.5 max-w-6xl lg:min-h-[72vh] border border-[var(--line)] bg-[var(--chip)] lg:backdrop-blur-[2px]"
       >
-        {/* Main terminal window */}
-        <div
-          className={` ${windowThemeClass} rounded-xl col-span-2 flex flex-col order-1 ${
-            expandWindow ? "opacity-0" : ""
-          } transition-opacity duration-500`}
-          onClick={() => {
-            setSelectedWindow("me");
-            console.log(selectedWindow);
-          }}
+        <h1 className="sr-only">Heidy Nayeli Naranjo, full-stack developer</h1>
+
+        {/* me */}
+        <Window
+          title="me - zsh"
+          index={0}
+          selected={selectedWindow === "me"}
+          hidden={hidden}
+          className="col-span-2 flex flex-col order-1"
+          bodyClassName="my-auto"
+          onSelect={() => setSelectedWindow("me")}
+          onMinimize={closeExpanded}
+          onExpand={() => openWindow("me")}
         >
-          <p
-            className={`rounded-t-xl text-sm text-center relative ${headerClass(
-              selectedWindow === "me"
-            )}`}
-          >
-            me - zsh
-            <button className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2" />
+          {identity}
+          <div className="px-4 pb-3 flex items-center gap-4 text-xs text-[var(--muted)]">
             <button
-              className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("")}
-            />
-            <button
-              className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("me")}
-            />
-          </p>
-          <div className="my-auto flex">
-            <p
-              className={`text-[4px] font-mono whitespace-pre min-w-1/2 text-center ${
-                isDark ? "text-blue-100" : "text-[#000000]"
-              }`}
+              type="button"
+              className="text-link"
+              onClick={(e) => {
+                e.stopPropagation();
+                openWindow("me");
+              }}
             >
-              {selectedAscii}
-            </p>
-            <div className="mx-auto  min-w-1/2 mt-2">
-              <p
-                className={`${
-                  isDark ? "text-blue-300" : "text-[#2A8EE0]"
-                } text-sm lg:text-lg`}
-              >
-              heidynayeli@MacbookPro
-              </p>
-              <p className="text-[9px] lg:text-sm mb-2">
-                heidynayeli8@gmail.com
-              </p>
-              <p className=" ml-4 text-xs lg:text-sm">Full-Stack</p>
-              <p className=" ml-4 text-xs lg:text-sm">Sophomore CS @Brandeis</p>
-              {/* <p className=" ml-4 text-xs lg:text-sm">
-                Expected Grad: May 2027
-              </p> */}
-              <p className=" ml-4 text-xs lg:text-sm">Waltham, MA</p>
-              <p className=" ml-4 text-xs lg:text-sm">
-                {time.toLocaleTimeString()}
-              </p>
-              <p className=" ml-4 mt-2 text-xs hidden lg:block text-gray-400">
-                <p className="inline-block text-lg">☆</p> try arrows keys &
-                enter!
-              </p>
-              <button
-                className=" ml-4 mt-2 mb-2 text-xs block text-left text-gray-400 underline"
-                onClick={() => {
-                  setExpandWindow("me");
-                }}
-              >
-                about me!
-              </button>
-            </div>
+              about me
+            </button>
+            <span className="hidden lg:inline">☆ try arrow keys & enter</span>
           </div>
-        </div>
+        </Window>
 
-        {/* Music */}
-        <div
-          className={` ${windowThemeClass} ${
-            isTimerOpen
-              ? "col-span-2 lg:col-span-1"
-              : "col-span-2 lg:col-span-1 lg:row-span-1"
-          } rounded-xl order-2 ${
-            expandWindow ? "opacity-0" : ""
-          } transition-opacity duration-500`}
-          onClick={() => {
-            setSelectedWindow("music");
-            console.log(selectedWindow);
-          }}
+        {/* music */}
+        <Window
+          title="music - zsh"
+          index={1}
+          selected={selectedWindow === "music"}
+          hidden={hidden}
+          className="col-span-2 lg:col-span-1 order-2"
+          onSelect={() => setSelectedWindow("music")}
+          onExpand={() => openWindow("music")}
         >
-          <p
-            className={`rounded-t-xl text-sm text-center relative ${headerClass(
-              selectedWindow === "music"
-            )}`}
-          >
-            music - zsh
-            <button className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2" />
-            <button className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2" />
-            <button
-              className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("music")}
-            />
-          </p>
-          <div className="mt-2 mx-4">
-            {nowPlaying && nowPlaying.item ? (
-              <div className="flex items-center">
-                {nowPlaying.item.album_image ? (
-                  <img
-                    src={nowPlaying.item.album_image}
-                    alt={nowPlaying.item.album}
-                    className="w-16 h-16 rounded-md mr-4"
-                  />
-                ) : (
-                  <div className={`w-16 h-16 rounded-md mr-4 flex items-center justify-center ${isDark ? "bg-gray-800" : "bg-gray-200"}`}>
-                    <span className="text-2xl">♪</span>
-                  </div>
-                )}
-                <div>
-                  <p className="font-bold">{nowPlaying.item.name}</p>
-                  <p className="text-sm text-gray-400">
-                    {nowPlaying.item.artists.join(", ")}
-                  </p>
-  
-                </div>
-              </div>
-            ) : (
-              <p>
-                <div className="flex items-center">
-                  <HeadphoneOff
-                    className={`w-16 h-16 p-3 rounded-md mr-4 ${
-                      isDark ? "bg-gray-800" : "bg-gray-200"
-                    }`}
-                  />
-                  <div>
-                    <p className="text-xs lg:text-sm font-medium">
-                      i'm not currently listening to music {"("}or my spotify
-                      api has been rate-limited ˙◠˙{")"}.
-                    </p>
-                    <p className="text-xs text-gray-400">
-                      visit my{" "}
-                      <a
-                        href="https://open.spotify.com/user/31woog7sqi7ucr5py2adkh4eczea"
-                        className={`${
-                          isDark ? "text-blue-400" : "text-[#2A8EE0]"
-                        } underline`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        spotify
-                      </a>
-                      !
-                    </p>
-                  </div>
-                </div>
-              </p>
-            )}
-            {topTracks && topTracks.tracks ? (
-              <div className="flex flex-col mb-3">
-                <p
-                  className={`text-sm ${
-                    isDark ? "text-gray-200" : "text-gray-800"
-                  } mt-4`}
-                >
-                  Top Tracks
-                </p>
-                {topTracks.tracks.map((track) => (
-                  <div key={track.id} className="flex items-center mt-1.5">
-                    {track.album_image ? (
-                      <img
-                        src={track.album_image}
-                        alt={track.album}
-                        className="w-8 h-8 rounded-md mr-4"
-                      />
-                    ) : (
-                      <div className={`w-8 h-8 rounded-md mr-4 flex items-center justify-center ${isDark ? "bg-gray-800" : "bg-gray-200"}`}>
-                        <span className="text-xs">♪</span>
-                      </div>
-                    )}
-                    <div className="text-sm text-gray-400">{track.name}</div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p
-                className={`text-sm text-gray-200 mt-4 ${
-                  isDark ? "text-gray-200" : "text-gray-800"
-                }`}
-              >
-                fetching top tracks...
-              </p>
-            )}
-          </div>
-        </div>
+          <MusicPanel nowPlaying={nowPlaying} topTracks={topTracks} />
+        </Window>
 
-        {/* LeetCode */}
+        {/* leetcode */}
         {!isTimerOpen && (
-          <div
-            className={` ${windowThemeClass} col-span-2 lg:col-span-1 rounded-xl order-7 row-start-6 lg:row-start-2 ${
-              expandWindow ? "opacity-0" : ""
-            } transition-opacity duration-500`}
-            onClick={() => {
-              setSelectedWindow("leetcode");
-              console.log(selectedWindow);
-            }}
+          <Window
+            title="leetcode - zsh"
+            index={5}
+            selected={selectedWindow === "leetcode"}
+            hidden={hidden}
+            className="col-span-2 lg:col-span-1 order-7 row-start-6 lg:row-start-2"
+            onSelect={() => setSelectedWindow("leetcode")}
+            onExpand={() => openWindow("leetcode")}
           >
-            <p
-              className={`rounded-t-xl text-sm text-center relative ${headerClass(
-                selectedWindow === "leetcode"
-              )}`}
-            >
-              leetcode - zsh
-              <button className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2" />
-              <button className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2" />
-              <button
-                className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                onClick={() => setExpandWindow("leetcode")}
-              />
-            </p>
-            <div className="w-full flex flex-col items-center justify-center my-2">
-              {leetCode && leetCode.totalSolved ? (
-                <div className="flex items-center gap-4">
-                  <a
-                    href="https://leetcode.com/u/nayena05/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`w-16 h-16 rounded-xl p-1 flex items-center justify-center cursor-pointer ${
-                      isDark ? "bg-gray-100" : "bg-gray-200"
-                    }`}
-                  >
-                    <img
-                      src="/leetcode_color.png"
-                      alt="LeetCode Logo"
-                      className={`w-16 h-16 rounded-xl p-1 object-contain ${
-                        isDark ? "bg-gray-100" : "bg-gray-200"
-                      }`}
-                    />
-                  </a>
-                  <div className="flex-grow">
-                    <p
-                      className={`text-sm font-bold ${
-                        isDark ? "text-white" : "text-gray-800"
-                      }`}
-                    >
-                      total solved: {leetCode.totalSolved}
-                    </p>
-                    <div className="flex flex-col justify-between text-sm">
-                      <p className="text-green-400">
-                        easy: {leetCode.easySolved}
-                      </p>
-                      <p className="text-yellow-400">
-                        medium: {leetCode.mediumSolved}
-                      </p>
-                      <p className="text-red-400">
-                        hard: {leetCode.hardSolved}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <p
-                  className={`text-sm text-gray-200 mt-4 p-4 ${
-                    isDark ? "text-gray-200" : "text-gray-800"
-                  }`}
-                >
-                  fetching leetcode stats...
-                </p>
-              )}
-              {leetCode && leetCode.submissionCalendar && (
-                <LeetCodeCalendar
-                  submissionCalendar={leetCode.submissionCalendar}
-                  isDark={isDark}
-                />
-              )}
-            </div>
-          </div>
+            <LeetCodePanel data={leetCode} isDark={isDark} />
+          </Window>
         )}
 
-        {/* CLI LLM about me */}
-        <div
-          className={`${windowThemeClass} col-span-2 lg:col-span-1 lg:row-span-2 rounded-xl order-3 ${
-            expandWindow ? "opacity-0" : ""
-          } transition-opacity duration-500 flex flex-col min-h-0`}
-          onClick={() => {
-            setSelectedWindow("cli");
-            focusInput();
-          }}
+        {/* chat */}
+        <Window
+          title="naye-code - zsh"
+          index={2}
+          selected={selectedWindow === "cli"}
+          hidden={hidden}
+          className="col-span-2 lg:col-span-1 lg:row-span-2 order-3 flex flex-col min-h-0"
+          bodyClassName="flex-1 min-h-[14rem] lg:min-h-0 lg:h-0"
+          onSelect={() => setSelectedWindow("cli")}
+          onMinimize={closeExpanded}
+          onExpand={() => openWindow("cli")}
         >
-          <p
-            className={`rounded-t-xl text-sm text-center relative top-0 ${headerClass(
-              selectedWindow === "cli"
-            )}`}
-          >
-            naye-code - zsh
-            <button
-              className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("")}
-            />
-            <button
-              className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("")}
-            />
-            <button
-              className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("cli")}
-            />
-          </p>
-          <div
-            className="font-mono text-sm flex-grow overflow-y-auto lg:h-0"
-            onClick={focusInput}
-          >
-            {lastCommand && (
-              <>
-                <div className="flex items-center py-2 px-4">
-                  <span className="text-blue-400">❯</span>
-                  <p
-                    className={`ml-2 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                    {lastCommand}
-                  </p>
-                </div>
-                {!response && (
-                  <p
-                    className={`${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    } whitespace-pre-wrap px-4`}
-                  >
-                    hmm
-                    <AnimatedEllipsis />
-                  </p>
-                )}
-                <p
-                  className={`${
-                    isDark ? "text-gray-200" : "text-gray-800"
-                  } whitespace-pre-wrap px-4`}
-                >
-                  {response}
-                </p>
-              </>
-            )}
-            <div className="flex items-center py-2 px-4">
-              <span className="text-blue-400">❯</span>
-              <input
-                ref={inputRef}
-                type="text"
-                value={command}
-                onChange={(e) => setCommand(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    handleCommand(e);
-                  }
-                }}
-                className={`bg-transparent border-none ${
-                  isDark
-                    ? "text-gray-200 placeholder:text-gray-400"
-                    : "text-gray-800 placeholder:text-gray-400"
-                } w-full focus:outline-none ml-2`}
-                placeholder="ask me anything!"
-              />
-            </div>
-          </div>
-        </div>
+          <Terminal chat={chat} focused={selectedWindow === "cli" && !expandWindow && !overlayOpen} />
+        </Window>
 
-        {/* Experience */}
-        <div
-          className={`${windowThemeClass} col-span-2 lg:col-span-1 rounded-xl order-4 row-start-2 ${
-            expandWindow ? "opacity-0" : ""
-          } transition-opacity duration-500`}
-          onClick={() => {
-            setSelectedWindow("experience");
-            console.log(selectedWindow);
-          }}
+        {/* experience */}
+        <Window
+          title="experience - zsh"
+          index={3}
+          selected={selectedWindow === "experience"}
+          hidden={hidden}
+          className="col-span-2 lg:col-span-1 order-4 row-start-2"
+          onSelect={() => setSelectedWindow("experience")}
+          onExpand={() => openWindow("experience")}
         >
-          <p
-            className={`rounded-t-xl text-sm text-center relative ${headerClass(
-              selectedWindow === "experience"
-            )}`}
-          >
-            experience - zsh
-            <button className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2" />
-            <button className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2" />
-            <button
-              className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("experience")}
-            />
-          </p>
-          <div className="my-2 mx-4">
-            {experiencesData.map((experience, index) => (
-              <div
-                key={index}
-                className={`rounded-md text-sm lg:text-base transition-all duration-150 cursor-pointer my-2 lg:my-1 ${
-                  index === experienceIndex
-                    ? `${
-                        isDark ? "text-white" : "text-gray-800"
-                      } font-bold underline`
-                    : `bg-transparent ${
-                        isDark ? "text-blue-300" : "text-[#75b8eb]"
-                      }`
-                }`}
-                onClick={() => {
-                  setExpandWindow("experience");
-                  setSelectExperience(experience.title);
-                }}
-              >
-                {experience.title} {index == experienceIndex ? " ❮" : ""}
-              </div>
-            ))}
-          </div>
-        </div>
+          {renderList("experience")}
+        </Window>
 
-        {/* Projects */}
-        <div
-          className={` ${windowThemeClass} col-span-2 lg:col-span-1 rounded-xl order-5 row-start-3 lg:row-start-2 ${
-            expandWindow ? "opacity-0" : ""
-          } transition-opacity duration-500`}
-          onClick={() => {
-            setSelectedWindow("projects");
-            console.log(selectedWindow);
-          }}
+        {/* projects */}
+        <Window
+          title="projects - zsh"
+          index={4}
+          selected={selectedWindow === "projects"}
+          hidden={hidden}
+          className="col-span-2 lg:col-span-1 order-5 row-start-3 lg:row-start-2"
+          onSelect={() => setSelectedWindow("projects")}
+          onExpand={() => openWindow("projects")}
         >
-          <p
-            className={`rounded-t-xl text-sm text-center relative ${headerClass(
-              selectedWindow === "projects"
-            )}`}
-          >
-            projects - zsh
-            <button className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2" />
-            <button className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2" />
-            <button
-              className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-              onClick={() => setExpandWindow("projects")}
-            />
-          </p>
-          <div className="mt-2 mx-4">
-            {projectsData.map((project, index) => (
-              <div
-                key={index}
-                className={` rounded-md text-sm lg:text-base transition-all duration-150 cursor-pointer my-2 lg:my-1 ${
-                  index === projectIndex
-                    ? `${
-                        isDark ? "text-white" : "text-gray-800"
-                      } font-bold underline`
-                    : `bg-transparent ${
-                        isDark ? "text-blue-300" : "text-[#75b8eb]"
-                      }`
-                }`}
-                onClick={() => {
-                  setExpandWindow("projects");
-                  setProjectIndex(index);
-                  setSelectProject(project.title);
-                }}
-              >
-                {project.title}
-                {index === projectIndex ? " ❮" : ""}
-              </div>
-            ))}
-          </div>
-        </div>
+          {renderList("projects")}
+        </Window>
 
-        {/* Timer - only render when open */}
+        {/* timer */}
         {isTimerOpen && (
-          <div
-            className={` ${windowThemeClass} col-span-2 lg:col-span-1 rounded-xl order-6 ${
-              expandWindow ? "opacity-0" : ""
-            } transition-opacity duration-500`}
-            onClick={() => {
-              setSelectedWindow("timer");
-              console.log(selectedWindow);
-            }}
+          <Window
+            title="pomodoro timer - zsh"
+            index={0}
+            selected={selectedWindow === "timer"}
+            hidden={hidden}
+            className="col-span-2 lg:col-span-1 order-6"
+            bodyClassName="px-4 py-4 flex flex-col items-center"
+            onSelect={() => setSelectedWindow("timer")}
+            onClose={() => setIsTimerOpen(false)}
+            onExpand={() => openWindow("timer")}
           >
-            <p
-              className={`rounded-t-xl text-sm text-center relative ${headerClass(
-                selectedWindow === "timer"
-              )}`}
-            >
-              pomodoro timer - zsh
-              <button
-                className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                onClick={() => setIsTimerOpen(false)}
+            <p className="text-xs text-[var(--muted)]">{timerLabel}</p>
+            <p className="text-4xl font-bold tabular-nums tracking-tight mt-1">{clock}</p>
+            <div className="w-full max-w-[12rem] h-1 rounded-full bg-[var(--track)] mt-3 overflow-hidden">
+              <div
+                className="h-full bg-[var(--accent)] rounded-full transition-[width] duration-1000 ease-linear"
+                style={{ width: `${timerProgress * 100}%` }}
               />
-              <button className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2" />
-              <button
-                className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                onClick={() => setExpandWindow("timer")}
-              />
-            </p>
-            <div className="mt-4 mx-4 flex flex-col items-center justify-center">
-              <div className="text-3xl font-mono mb-2">
-                {String(timerMinutes).padStart(2, "0")}:
-                {String(timerSeconds).padStart(2, "0")}
-              </div>
-            
-              <div className="flex flex-col gap-2">
-                <button
-                  onClick={isTimerRunning ? pauseTimer : startTimer}
-                  className={`p-1 rounded hover:bg-gray-700 ${
-                    selectedTimerButton === 0 ? " " : ""
-                  }`}
-                >
-                  {isTimerRunning ? (
-                    <div className="flex items-center gap-2">
-                      <Pause className="w-4 h-4" />
-                      <p
-                        className={
-                          selectedTimerButton === 0 ? "font-bold underline" : ""
-                        }
-                      >
-                        pause
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <Play className="w-4 h-4" />
-                      <p
-                        className={
-                          selectedTimerButton === 0 ? "font-bold underline" : ""
-                        }
-                      >
-                        start
-                      </p>
-                    </div>
-                  )}
-                </button>
-                <button
-                  onClick={resetTimer}
-                  className={`p-1 rounded hover:bg-gray-700 ${
-                    selectedTimerButton === 1 ? "" : ""
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <RotateCcw className="w-4 h-4" />
-                    <p
-                      className={
-                        selectedTimerButton === 1 ? "font-bold underline" : ""
-                      }
-                    >
-                      reset
-                    </p>
-                  </div>
-                </button>
-                <button
-                  onClick={() => setExpandWindow("timer")}
-                  className={`p-1 rounded hover:bg-gray-700 ${
-                    selectedTimerButton === 2 ? "" : ""
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Pencil className="w-4 h-4" />
-                    <p
-                      className={
-                        selectedTimerButton === 2 ? "font-bold underline" : ""
-                      }
-                    >
-                      edit
-                    </p>
-                  </div>
-                </button>
-              </div>
             </div>
-          </div>
+            <div className="flex flex-wrap justify-center gap-1.5 mt-4">{timerButtons(false)}</div>
+          </Window>
         )}
 
-        {/* Expanded overlay when user clicks */}
+        {/* expanded window */}
         {expandWindow && (
-          <div className="lg:absolute lg:inset-0 fixed inset-0 z-20 transition-opacity duration-300 lg:h-full h-screen max-h-screen overflow-y-auto flex items-center justify-center lg:items-stretch lg:justify-stretch">
+          <div className="fixed inset-x-2 top-3 bottom-[4.75rem] lg:absolute lg:inset-1.5 z-20 flex">
             {expandWindow === "me" && (
-              <div
-                ref={meWindowRef}
-                className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl overflow-y-auto focus:outline-none relative pb-24 lg:pb-0 overscroll-none`}
-                tabIndex={0}
+              <Window
+                title="me - zsh"
+                expanded
+                solid
+                stickyBar
+                selected
+                windowRef={meWindowRef}
+                tabIndex={-1}
+                className={`${expandedClass} focus:outline-none`}
+                onClose={closeExpanded}
+                onMinimize={closeExpanded}
               >
-                <p
-                  className={`rounded-t-xl text-sm text-center sticky top-0 left-0 right-0 ${headerClass(
-                    true
-                  )}`}
-                >
-                  me - zsh
-                  <button
-                    className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2 cursor-pointer"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
-                    onClick={() => setExpandWindow("me")}
-                  />
-                </p>
-                <div className=" flex mt-6">
-                  <p
-                    className={`text-[4px] ${
-                      isDark ? "text-blue-100" : "text-black"
-                    } font-mono whitespace-pre min-w-1/2 text-center`}
-                  >
-                    {selectedAscii}
+                <div className="max-w-2xl mx-auto">{identity}</div>
+                <div className="flex flex-col gap-4 max-w-2xl mx-auto mt-2 mb-10 px-4 text-sm lg:text-[0.95rem] leading-relaxed">
+                  <p>hello! welcome to my portfolio, i hope you like it.</p>
+                  <p>
+                    i didn’t grow up coding. i got my first computer at sixteen, and my interest
+                    in computer science really took off during the IB program, when i started
+                    noticing how fast AI tools were evolving. curiosity pushed me to take computer
+                    science seriously, even before fully knowing what that meant.
                   </p>
-                  <div className="mx-auto  min-w-1/2 mt-2">
-                    <p
-                      className={`${
-                        isDark ? "text-blue-300" : "text-[#75b8eb]"
-                      } text-sm lg:text-lg`}
-                    >
-                      heidynayeli@MacbookPro
-                    </p>
-                    <p className="text-[9px] lg:text-sm mb-2">
-                      heidynayeli8@gmail.com
-                    </p>
-                    <p className=" ml-4 text-xs lg:text-sm">Full-Stack</p>
-                    <p className=" ml-4 text-xs lg:text-sm">CS @ Brandeis University</p>
-                    <p className=" ml-4 text-xs lg:text-sm">
-                      Expected Grad: May 2028
-                    </p>
-                    <p className=" ml-4 text-xs lg:text-sm">Waltham, MA</p>
-                    <p className=" ml-4 text-xs lg:text-sm">
-                      {time.toLocaleTimeString()}
-                    </p>
-                    <p className=" ml-4 mt-2 text-xs hidden lg:block text-gray-400">
-                      <p className="inline-block text-lg">☆</p> try arrows keys
-                      & enter!
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-5 max-w-2xl mx-auto mt-4 mb-10 px-4 ">
-                  <p
-                    className={`text-gray-200 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                    Hello!
-                  </p>
-                  <p
-                    className={`text-gray-200 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                    Welcome to my portfolio, I hope you like it!
-                  </p>
-                  {/* <p
-                    className={`text-gray-200 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                    It is heavily inspired by Linux customizations (ricing) and
-                    I plan on using it as a way to showcase my progress in my
-                    skills and projects.
-                  </p> */}
-                  <p
-                    className={`text-gray-200 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                    I didn’t grow up coding. i got my first computer at sixteen, and my interest
-                     in computer science really took off during the IB program, when i started 
-                     noticing how fast AI tools were evolving. curiosity pushed me to take computer
-                      science seriously, even before fully knowing what that meant.
-                  </p>
-                    <p
-                    className={`text-gray-200 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                  Once i got to brandeis, i fell in love with building things that actually help
-                   people. from working on student-facing apps like branda, to building full-stack
-                    platforms at hackathons and consulting projects through tamid, coding became 
+                  <p>
+                    once i got to brandeis, i fell in love with building things that actually help
+                    people. from working on student-facing apps like branda, to building full-stack
+                    platforms at hackathons and consulting projects through tamid, coding became
                     both a creative outlet and a way to make impact.
                   </p>
-                  <p
-                    className={`text-gray-200 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                  I’m currently a computer science and business student at brandeis university,
-                   maintaining a 4.0 gpa. i’ve worked as a software developer and consulting leader
-                    in {" "}
+                  <p>
+                    i’m currently a computer science and business student at brandeis university,
+                    maintaining a 4.0 gpa. i’ve worked as a software developer and consulting leader
+                    in{" "}
                     <a
-                    href="https://tamidgroup.org/"
-                    className="text-blue-300 underline"
-                    target="blank"
-                    rel="nonopener noreferer"> 
-                       TAMID
+                      href="https://tamidgroup.org/"
+                      className="text-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      TAMID
                     </a>
-                    
-                    , led technical workshops for 200+ students through {" "}
+                    , led technical workshops for 200+ students through{" "}
                     <a
-                    href="https://www.instagram.com/gwc_brandeis/"
-                    className="text-blue-300 underline"
-                    target="blank"
-                    //rel="nonopener nonreferer"
-                    > 
-                    Girls Who Code
+                      href="https://www.instagram.com/gwc_brandeis/"
+                      className="text-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Girls Who Code
                     </a>
-                    , and
-                     explored ai and machine learning through programs like ai4all and applied
-                     projects.
-                    </p>
-                  Outside of school, i enjoy teaching, mentoring, working out, listening to music, 
-                  and building ideas late at night just to see if they work.
-                  <p
-                    className={`text-gray-200 ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                  Right now, i’m focused on sharpening my software engineering skills, learning more
-                   about ai systems, and looking for summer 2026 internships where i can keep building
-                    useful, thoughtful technology.
+                    , and explored ai and machine learning through programs like ai4all and
+                    applied projects.
                   </p>
-
-                  <button
-                    className="text-gray-400 text-left underline"
-                    onClick={() => setExpandWindow("")}
-                  >
-                  back to main page ❮
-                  </button>
+                  <p>
+                    outside of school, i enjoy teaching, mentoring, working out, listening to
+                    music, and building ideas late at night just to see if they work.
+                  </p>
+                  <p>
+                    right now, i’m focused on sharpening my software engineering skills, learning
+                    more about ai systems, and looking for summer 2026 internships where i can keep
+                    building useful, thoughtful technology.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      className="chip px-2.5 py-1"
+                      onClick={() => setIsResumeOpen(true)}
+                    >
+                      view resume
+                    </button>
+                    <a className="chip px-2.5 py-1" href="mailto:heidynayeli8@gmail.com">
+                      email me
+                    </a>
+                    <button
+                      type="button"
+                      className="row-link w-auto ml-auto text-[var(--muted)]"
+                      onClick={closeExpanded}
+                    >
+                      <span className="label">back to main page</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </Window>
             )}
-            {expandWindow === "experience" && (
-              <>
-                {selectExperience !== "" ? (
-                  <div
-                    className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl overflow-y-auto pb-36 lg:pb-0 overscroll-none`}
-                  >
-                    <p
-                      className={`rounded-t-xl text-sm text-center sticky top-0 ${headerClass(
-                        selectedWindow === "experience"
-                      )}`}
-                    >
-                      {selectExperience}
-                      <button
-                        className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2 cursor-pointer"
-                        onClick={() => setExpandWindow("")}
-                      />
-                      <button
-                        className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                        onClick={() => {
-                          setExpandWindow("");
-                          setSelectExperience("");
-                        }}
-                      />
-                      <button className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2" />
-                    </p>
-                    <div className="m-4">
-                      {(() => {
-                        const selectedExperienceData = experiencesData.find(
-                          (p) => p.title === selectExperience
-                        );
-                        if (selectedExperienceData) {
-                          return (
-                            <div>
-                              <img
-                                src={selectedExperienceData.image}
-                                alt={selectedExperienceData.title}
-                                className="w-full h-48 object-cover rounded-lg mb-4 max-w-2xl mx-auto"
-                              />
-                              <p
-                                className={`text-gray-300 mt-2 max-w-2xl mx-auto ${
-                                  isDark ? "text-gray-200" : "text-gray-800"
-                                }`}
-                              >
-                                {selectedExperienceData.date}
-                              </p>
-                              <p
-                                className={`text-gray-400 mt-2 max-w-2xl mx-auto ${
-                                  isDark ? "text-gray-200" : "text-gray-800"
-                                }`}
-                              >
-                                {selectedExperienceData.description}
-                              </p>
-                              <div className="mt-4 max-w-2xl mx-auto flex flex-col">
-                                {selectedExperienceData.links.map(
-                                  (link, index) => (
-                                    <a
-                                      href={link.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      key={link.name}
-                                      className={`inline-block  rounded transition-all duration-150 ${
-                                        isDark
-                                          ? "text-gray-200"
-                                          : "text-gray-800"
-                                      } ${
-                                        index === selectedExperienceLinkIndex
-                                          ? " font-bold"
-                                          : ""
-                                      }`}
-                                    >
-                                      {link.name}{" "}
-                                      {index === selectedExperienceLinkIndex
-                                        ? "❮ "
-                                        : ""}
-                                    </a>
-                                  )
-                                )}
-                                <button
-                                  className={`mt-2 rounded self-start transition-all duration-150 ${
-                                    selectedExperienceLinkIndex ===
-                                    selectedExperienceData.links.length
-                                      ? "font-bold"
-                                      : ""
-                                  }`}
-                                  onClick={() => {
-                                    setSelectExperience("");
-                                    setExpandWindow("");
-                                  }}
-                                >
-                                  back to experiences{" "}
-                                  {selectedExperienceLinkIndex ===
-                                  selectedExperienceData.links.length
-                                    ? "❮ "
-                                    : ""}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return <p>Experience not found.</p>;
-                      })()}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl overflow-y-auto overscroll-none`}
-                  >
-                    <p
-                      className={`rounded-t-xl text-sm text-center relative ${headerClass(
-                        selectedWindow === "experience"
-                      )}`}
-                    >
-                      experience - zsh
-                      <button
-                        className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                        onClick={() => setExpandWindow("")}
-                      />
-                      <button
-                        className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                        onClick={() => setExpandWindow("")}
-                      />
-                      <button className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2" />
-                    </p>
-                    <div className="mt-2 mx-4">
-                      {experiencesData.map((experience, index) => (
-                        <div
-                          key={index}
-                          className={` rounded-md transition-all duration-150 cursor-pointer ${
-                            index === experienceIndex
-                              ? " text-white font-bold underline"
-                              : "bg-transparent text-blue-300"
-                          }`}
-                          onClick={() => setSelectExperience(experience.title)}
-                        >
-                          {experience.title}{" "}
-                          {index == experienceIndex ? " ❮" : ""}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
+
+            {(expandWindow === "experience" || expandWindow === "projects") && (
+              <Window
+                title={
+                  (expandWindow === "experience"
+                    ? experiencesData.find((x) => x.title === selectExperience)?.window
+                    : projectsData.find((x) => x.title === selectProject)?.window) ??
+                  `${expandWindow} - zsh`
+                }
+                expanded
+                solid
+                stickyBar
+                selected
+                className={expandedClass}
+                onClose={closeExpanded}
+                onMinimize={closeExpanded}
+              >
+                {(expandWindow === "experience" ? selectExperience : selectProject)
+                  ? renderDetail(expandWindow)
+                  : renderList(expandWindow, true)}
+              </Window>
             )}
-            {expandWindow === "projects" && (
-              <>
-                {selectProject !== "" ? (
-                  <div
-                    className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl overflow-y-auto pb-36 lg:pb-0 overscroll-none`}
-                  >
-                    <p
-                      className={`rounded-t-xl text-sm text-center sticky top-0 ${headerClass(
-                        selectedWindow === "projects"
-                      )}`}
-                    >
-                      {
-                        projectsData.find((p) => p.title === selectProject)
-                          ?.window
-                      }
-                      <button
-                        className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                        onClick={() => setExpandWindow("")}
-                      />
-                      <button
-                        className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                        onClick={() => {
-                          setExpandWindow("");
-                          setSelectProject("");
-                        }}
-                      />
-                      <button
-                        className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                        onClick={() => setExpandWindow("projects")}
-                      />
-                    </p>
-                    <div className="m-4">
-                      {(() => {
-                        const selectedProjectData = projectsData.find(
-                          (p) => p.title === selectProject
-                        );
-                        if (selectedProjectData) {
-                          return (
-                            <div>
-                              <img
-                                src={selectedProjectData.image}
-                                alt={selectedProjectData.title}
-                                className="mx-auto h-48 object-contain rounded-lg mb-4"
-                              />
-                              <p
-                                className={`text-gray-300 mt-2 max-w-2xl mx-auto ${
-                                  isDark ? "text-gray-200" : "text-gray-800"
-                                }`}
-                              >
-                                {selectedProjectData.date}
-                              </p>
-                              <p
-                                className={`text-gray-400 mt-2 max-w-2xl mx-auto ${
-                                  isDark ? "text-gray-200" : "text-gray-800"
-                                }`}
-                              >
-                                {selectedProjectData.description}
-                              </p>
-                              <div className="mt-4 max-w-2xl mx-auto flex flex-col">
-                                {selectedProjectData.links.map(
-                                  (link, index) => (
-                                    <a
-                                      href={link.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      key={link.name}
-                                      className={`inline-block ${
-                                        isDark
-                                          ? "text-gray-200"
-                                          : "text-gray-800"
-                                      } rounded transition-all duration-150 ${
-                                        index === selectedLinkIndex
-                                          ? " font-bold"
-                                          : ""
-                                      }`}
-                                    >
-                                      {link.name}{" "}
-                                      {index === selectedLinkIndex ? "❮ " : ""}
-                                    </a>
-                                  )
-                                )}
-                                <button
-                                  className={`mt-2 max-w-2xl self-start rounded transition-all duration-150 ${
-                                    selectedLinkIndex ===
-                                    selectedProjectData.links.length
-                                      ? " font-bold"
-                                      : ""
-                                  }`}
-                                  onClick={() => {
-                                    setSelectProject("");
-                                    setExpandWindow("");
-                                  }}
-                                >
-                                  back to projects{" "}
-                                  {selectedLinkIndex ===
-                                  selectedProjectData.links.length
-                                    ? "❮ "
-                                    : ""}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return <p>Project not found.</p>;
-                      })()}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl overflow-y-auto`}
-                  >
-                    <p
-                      className={`rounded-t-xl text-sm text-center relative ${headerClass(
-                        selectedWindow === "projects"
-                      )}`}
-                    >
-                      projects - zsh
-                      <button
-                        className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                        onClick={() => setExpandWindow("")}
-                      />
-                      <button
-                        className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                        onClick={() => setExpandWindow("")}
-                      />
-                      <button
-                        className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                        onClick={() => setExpandWindow("projects")}
-                      />
-                    </p>
-                    <div className="mt-2 mx-4">
-                      {projectsData.map((project, index) => (
-                        <div
-                          key={index}
-                          className={` rounded-md transition-all duration-150 cursor-pointer ${
-                            index === projectIndex
-                              ? " text-white font-bold underline"
-                              : "bg-transparent text-blue-300"
-                          }`}
-                          onClick={() => setSelectProject(project.title)}
-                        >
-                          {project.title}
-                          {index === projectIndex ? " ❮" : ""}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+
             {expandWindow === "music" && (
-              <div
-                className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl overflow-y-auto overscroll-none`}
+              <Window
+                title="music - zsh"
+                expanded
+                solid
+                stickyBar
+                selected
+                className={expandedClass}
+                bodyClassName="py-4"
+                onClose={closeExpanded}
+                onMinimize={closeExpanded}
               >
-                <p
-                  className={`rounded-t-xl text-sm text-center sticky top-0 ${headerClass(
-                    selectedWindow === "music"
-                  )}`}
-                >
-                  music - zsh
-                  <button
-                    className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("music")}
-                  />
-                </p>
-                <div className="mt-2 mx-4">
-                  {nowPlaying && nowPlaying.item ? (
-                    <div className="flex items-center">
-                      {nowPlaying.item.album_image ? (
-                        <img
-                          src={nowPlaying.item.album_image}
-                          alt={nowPlaying.item.album}
-                          className="w-16 h-16 rounded-md mr-4"
-                        />
-                      ) : (
-                        <div className={`w-16 h-16 rounded-md mr-4 flex items-center justify-center ${isDark ? "bg-gray-800" : "bg-gray-200"}`}>
-                          <span className="text-2xl">♪</span>
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-bold">{nowPlaying.item.name}</p>
-                        <p className="text-sm text-gray-400">
-                          {nowPlaying.item.artists.join(", ")}
-                        </p>
-                        <p className="text-sm text-gray-500">
-                          {nowPlaying.item.album}
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <p>
-                      <div className="flex items-center">
-                        <HeadphoneOff
-                          className={`w-16 h-16 p-3 rounded-md mr-4 ${
-                            isDark ? "bg-gray-800" : "bg-gray-200"
-                          }`}
-                        />
-                        <div>
-                          <p className="text-xs lg:text-sm font-medium">
-                            i'm not currently listening to music {"("}or my
-                            spotify api has been rate-limited ˙◠˙{")"}.
-                          </p>
-                          <p className="text-xs text-gray-400">
-                            visit my{" "}
-                            <a
-                              href="https://open.spotify.com/user/31woog7sqi7ucr5py2adkh4eczea"
-                              className="text-blue-400 underline"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              spotify
-                            </a>
-                            !
-                          </p>
-                        </div>
-                      </div>
-                    </p>
-                  )}
-                  {topTracks && topTracks.tracks ? (
-                    <div className="flex flex-col">
-                      <p
-                        className={`text-sm ${
-                          isDark ? "text-gray-200" : "text-gray-800"
-                        } mt-4`}
-                      >
-                        Top Tracks
-                      </p>
-                      {topTracks.tracks.map((track) => (
-                        <div
-                          key={track.id}
-                          className="flex items-center mt-1.5"
-                        >
-                          {track.album_image ? (
-                            <img
-                              src={track.album_image}
-                              alt={track.album}
-                              className="w-8 h-8 rounded-md mr-4"
-                            />
-                          ) : (
-                            <div className={`w-8 h-8 rounded-md mr-4 flex items-center justify-center ${isDark ? "bg-gray-800" : "bg-gray-200"}`}>
-                              <span className="text-xs">♪</span>
-                            </div>
-                          )}
-                          <div className="text-sm text-gray-400">
-                            {track.name}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>top tracks loading...</p>
-                  )}
-                </div>
-              </div>
+                <MusicPanel nowPlaying={nowPlaying} topTracks={topTracks} expanded />
+              </Window>
             )}
+
             {expandWindow === "leetcode" && (
-              <div
-                className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl overflow-y-auto overscroll-none`}
+              <Window
+                title="leetcode - zsh"
+                expanded
+                solid
+                stickyBar
+                selected
+                className={expandedClass}
+                bodyClassName="py-4"
+                onClose={closeExpanded}
+                onMinimize={closeExpanded}
               >
-                <p
-                  className={`${
-                    isDark
-                      ? "text-black bg-white"
-                      : "text-gray-800 bg-[#99A1AF]"
-                  } rounded-t-xl text-sm text-center sticky top-0 z-10`}
-                >
-                  leetcode - zsh
-                  <button
-                    className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("leetcode")}
-                  />
-                </p>
-                <div className="w-full flex flex-col items-center justify-center mt-4">
-                  {leetCode && leetCode.totalSolved ? (
-                    <div className="flex items-center gap-4">
-                      <a
-                        href="https://leetcode.com/u/nayena05/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`w-16 h-16 rounded-xl p-1 flex items-center justify-center cursor-pointer ${
-                          isDark ? "bg-gray-100" : "bg-gray-200"
-                        }`}
-                      >
-                        <img
-                          src="/leetcode_color.png"
-                          alt="LeetCode Logo"
-                          className={`w-16 h-16 rounded-xl p-1 object-contain ${
-                            isDark ? "bg-gray-100" : "bg-gray-200"
-                          }`}
-                        />
-                      </a>
-
-                      <div className="flex-grow">
-                        <p
-                          className={`text-sm font-bold ${
-                            isDark ? "text-white" : "text-gray-800"
-                          }`}
-                        >
-                          total solved: {leetCode.totalSolved}
-                        </p>
-                        <div className="flex flex-col  justify-between text-sm">
-                          <p className="text-green-400">
-                            easy: {leetCode.easySolved}
-                          </p>
-                          <p className="text-yellow-400">
-                            medium: {leetCode.mediumSolved}
-                          </p>
-                          <p className="text-red-400">
-                            hard: {leetCode.hardSolved}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <p
-                      className={`text-sm text-gray-200 mt-4 ${
-                        isDark ? "text-gray-200" : "text-gray-800"
-                      }`}
-                    >
-                      fetching leetcode stats...
-                    </p>
-                  )}
-                  {leetCode && leetCode.submissionCalendar && (
-                    <div className="min-w-xs lg:min-w-md">
-                      <LeetCodeCalendar
-                        submissionCalendar={leetCode.submissionCalendar}
-                        viewMode="month"
-                        isDark={isDark}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
+                <LeetCodePanel data={leetCode} isDark={isDark} expanded />
+              </Window>
             )}
+
             {expandWindow === "cli" && (
-              <div
-                className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl flex flex-col overflow-y-auto overscroll-none`}
+              <Window
+                title="naye-code - zsh"
+                expanded
+                solid
+                selected
+                className="w-full h-full flex flex-col overflow-hidden"
+                bodyClassName="flex-1 min-h-0"
+                onClose={closeExpanded}
+                onMinimize={closeExpanded}
               >
-                <p
-                  className={`rounded-t-xl text-sm text-center sticky top-0 ${headerClass(
-                    selectedWindow === "cli"
-                  )}`}
-                >
-                  naye-code - zsh
-                  <button
-                    className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("cli")}
-                  />
-                </p>
-                <div
-                  className="mt-2 mx-4 font-mono text-sm grow overflow-y-auto"
-                  onClick={focusInput}
-                >
-                  {lastCommand && (
-                    <>
-                      <div className="flex items-center">
-                        <span className="text-blue-400">❯</span>
-                        <p
-                          className={`ml-2 ${
-                            isDark ? "text-gray-200" : "text-gray-800"
-                          }`}
-                        >
-                          {lastCommand}
-                        </p>
-                      </div>
-                      {!response && (
-                        <p
-                          className={`${
-                            isDark ? "text-gray-200" : "text-gray-800"
-                          } whitespace-pre-wrap`}
-                        >
-                          hmm
-                          <AnimatedEllipsis />
-                        </p>
-                      )}
-                      <p
-                        className={`${
-                          isDark ? "text-gray-200" : "text-gray-800"
-                        } whitespace-pre-wrap`}
-                      >
-                        {response}
-                      </p>
-                    </>
-                  )}
-                  <div className="flex items-center">
-                    <span className="text-blue-400">❯</span>
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={command}
-                      onChange={(e) => setCommand(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          handleCommand(e);
-                        }
-                      }}
-                      className={`bg-transparent border-none ${
-                        isDark
-                          ? "text-gray-200 placeholder:text-gray-400"
-                          : "text-gray-800 placeholder:text-gray-400"
-                      } w-full focus:outline-none ml-2`}
-                      placeholder="ask me anything about myself!"
-                    />
-                  </div>
-                </div>
-              </div>
+                <Terminal chat={chat} focused={!overlayOpen} expanded />
+              </Window>
             )}
+
             {expandWindow === "timer" && isTimerOpen && (
-              <div
-                className={`w-full h-full lg:w-full lg:h-full max-w-4xl max-h-[90vh] lg:max-w-none lg:max-h-none ${windowThemeClass} rounded-xl flex flex-col overflow-y-auto overscroll-none`}
+              <Window
+                title="pomodoro timer - zsh"
+                expanded
+                solid
+                selected
+                className={`${expandedClass} flex flex-col`}
+                bodyClassName="flex-1 flex flex-col items-center justify-center p-8"
+                onClose={() => setExpandWindow("")}
+                onMinimize={() => setExpandWindow("")}
               >
-                <p
-                  className={`rounded-t-xl text-sm text-center sticky top-0 ${headerClass(
-                    selectedWindow === "timer"
-                  )}`}
-                >
-                  pomodoro timer - zsh
-                  <button
-                    className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2"
-                    onClick={() => {
-                      setExpandWindow("");
-                      // setIsTimerOpen(false);
-                    }}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("")}
-                  />
-                  <button
-                    className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2"
-                    onClick={() => setExpandWindow("timer")}
-                  />
+                <p className="text-sm text-[var(--muted)]">{timerLabel}</p>
+                <p className="text-6xl lg:text-7xl font-bold tabular-nums tracking-tight mt-2">
+                  {clock}
                 </p>
-                <div className="flex-grow flex flex-col items-center justify-center p-8">
-                  <div className="text-6xl font-mono mb-4">
-                    {String(timerMinutes).padStart(2, "0")}:
-                    {String(timerSeconds).padStart(2, "0")}
-                  </div>
-                  {/* <div className="text-lg text-gray-400 mb-6">
-                    {timerMode === "work"
-                      ? "Work Time"
-                      : timerMode === "break"
-                      ? "Short Break"
-                      : "Long Break"}
-                  </div> */}
-                  <div className="text-sm text-gray-500 mb-8">
-                    pomodoros completed: {pomodoroCount}/4
-                  </div>
-
-                  <div className="flex gap-4 mb-8">
-                    <button
-                      onClick={isTimerRunning ? pauseTimer : startTimer}
-                      className={`px-6 py-3 rounded-lg flex items-center gap-2 transition-colors ${
-                        selectedExpandedTimerButton === 0 ? "font-bold" : ""
-                      }`}
-                    >
-                      {isTimerRunning ? (
-                        <Pause className="w-5 h-5" />
-                      ) : (
-                        <Play className="w-5 h-5" />
-                      )}
-                      <span
-                        className={
-                          selectedExpandedTimerButton === 0
-                            ? "font-bold underline"
-                            : ""
-                        }
-                      >
-                        {isTimerRunning ? "pause" : "start"}
-                      </span>
-                    </button>
-                    <button
-                      onClick={resetTimer}
-                      className={`px-6 py-3 rounded-lg flex items-center gap-2 transition-colors ${
-                        selectedExpandedTimerButton === 1 ? "" : ""
-                      }`}
-                    >
-                      <RotateCcw className="w-5 h-5" />
-                      <span
-                        className={
-                          selectedExpandedTimerButton === 1
-                            ? "font-bold underline"
-                            : ""
-                        }
-                      >
-                        reset
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => setExpandWindow("")}
-                      className={`px-6 py-3 rounded-lg flex items-center gap-2 transition-colors ${
-                        selectedExpandedTimerButton === 2 ? "" : ""
-                      }`}
-                    >
-                      <X className="w-5 h-5" />
-                      <span
-                        className={
-                          selectedExpandedTimerButton === 2
-                            ? "font-bold underline"
-                            : ""
-                        }
-                      >
-                        exit
-                      </span>
-                    </button>
-                  </div>
-
-                  <div className=" max-w-md">
-                    <p className="text-sm text-gray-400 mb-4">
-                      custom timer (minutes):
-                    </p>
-                    <div className="flex gap-2 mb-4">
-                      {[5, 15, 30, 45, 60].map((minutes, index) => (
-                        <button
-                          key={minutes}
-                          onClick={() => setCustomTimer(minutes)}
-                          className={`px-3 py-2 rounded text-sm transition-colors ${
-                            customMinutes === minutes
-                              ? "font-bold text-blue-300"
-                              : ""
-                          } ${
-                            selectedExpandedTimerButton === index + 3 ? "" : ""
-                          }`}
-                        >
-                          <span
-                            className={
-                              selectedExpandedTimerButton === index + 3
-                                ? "font-bold underline"
-                                : ""
-                            }
-                          >
-                            {minutes}m
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  
-                  </div>
+                <div className="w-full max-w-xs h-1 rounded-full bg-[var(--track)] mt-5 overflow-hidden">
+                  <div
+                    className="h-full bg-[var(--accent)] rounded-full transition-[width] duration-1000 ease-linear"
+                    style={{ width: `${timerProgress * 100}%` }}
+                  />
                 </div>
-              </div>
+                <p className="text-xs text-[var(--muted)] mt-3">
+                  pomodoros completed: {pomodoroCount}/4
+                </p>
+                <div className="flex flex-wrap justify-center gap-2 mt-8">{timerButtons(true)}</div>
+                <p className="text-sm text-[var(--muted)] mt-10 mb-3">custom timer (minutes)</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {CUSTOM_TIMES.map((minutes, index) => (
+                    <button
+                      key={minutes}
+                      type="button"
+                      onClick={() => setCustomTimer(minutes)}
+                      data-active={
+                        customMinutes === minutes || selectedExpandedTimerButton === index + 3
+                      }
+                      className={`chip px-3 py-1.5 text-sm tabular-nums ${
+                        customMinutes === minutes ? "font-bold text-[var(--accent)]" : ""
+                      }`}
+                    >
+                      {minutes}m
+                    </button>
+                  ))}
+                </div>
+              </Window>
             )}
           </div>
         )}
-      </div>
+      </main>
 
-      {/* Resume overlay window */}
+      {/* resume */}
       {isResumeOpen && (
         <div
-          className="fixed inset-0 z-30 flex items-center justify-center"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setIsResumeOpen(false);
-            }
-          }}
+          className="scrim fixed inset-0 z-30 flex items-center justify-center p-2 pb-20 lg:p-8"
+          onClick={(e) => e.target === e.currentTarget && setIsResumeOpen(false)}
         >
-          <div
-            className={`w-full lg:w-1/2 h-[70vh] max-w-4xl max-h-[90vh] ${overlayThemeClass} rounded-xl flex flex-col shadow-sm`}
+          <Window
+            title="Heidy_Naranjo_resume.pdf"
+            expanded
+            solid
+            selected
+            className="w-full lg:w-[min(56rem,60vw)] h-[78dvh] flex flex-col"
+            bodyClassName="flex-1 flex flex-col min-h-0 p-3 gap-2"
+            onClose={() => setIsResumeOpen(false)}
+            onMinimize={() => setIsResumeOpen(false)}
           >
-            <div
-              className={`rounded-t-xl text-sm text-center relative ${headerClass(
-                true
-              )}`}
-            >
-              Heidy_Naranjo_resume.pdf
-              <button
-                className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2 cursor-pointer hover:bg-red-600 transition-colors"
-                onClick={() => setIsResumeOpen(false)}
-              />
-              <button
-                className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                onClick={() => setIsResumeOpen(false)}
-              />
-              <button className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2" />
+            <div className="flex items-center gap-3 text-xs">
+              <a
+                href="/heidynaranjo_resume.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-link"
+              >
+                open in new tab
+              </a>
+              <a href="/heidynaranjo_resume.pdf" download className="text-link">
+                download
+              </a>
             </div>
-            <a
-              href="/heidynaranjo_resume.pdf"
-              target="_blank"
-              rel="noopener noreferrer" 
-              className="text-sm text-gray-400 mx-4 mt-4 underline"
-            >
-              click to view in new tab
-            </a>
-            <div className="flex-1 p-4 overflow-hidden">
-              <iframe
-                src="/heidynaranjo_resume.pdf#view=FitH&zoom=page-fit"
-                className="w-full h-full rounded-lg border border-gray-600"
-                title="Heidy (Nayeli) Naranjo Resume"
-              />
-            </div>
-          </div>
+            <iframe
+              src="/heidynaranjo_resume.pdf#view=FitH&zoom=page-fit"
+              className="w-full flex-1 rounded-lg border border-[var(--line)] bg-white"
+              title="Heidy (Nayeli) Naranjo resume"
+            />
+          </Window>
         </div>
       )}
 
-      {/* Media Player overlay window */}
+      {/* media player */}
       {isMediaPlayerOpen && (
         <div
-          className="fixed inset-0 z-30 flex items-center justify-center"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setIsMediaPlayerOpen(false);
-            }
-          }}
+          className="scrim fixed inset-0 z-30 flex items-center justify-center p-2 pb-20 lg:p-8"
+          onClick={(e) => e.target === e.currentTarget && setIsMediaPlayerOpen(false)}
         >
-          <div
-            className={`w-full h-[70vh] max-w-5xl max-h-[90vh] ${overlayThemeClass} rounded-xl flex flex-col shadow-sm`}
+          <Window
+            title={`${videos[currentVideoIndex].title} - media player`}
+            expanded
+            solid
+            selected
+            className="w-full max-w-5xl flex flex-col"
+            bodyClassName="p-3"
+            onClose={() => setIsMediaPlayerOpen(false)}
+            onMinimize={() => setIsMediaPlayerOpen(false)}
           >
-            <div
-              className={`rounded-t-xl text-sm text-center relative ${headerClass(
-                true
-              )}`}
-            >
-              {videos[currentVideoIndex].title} - Media Player
-              <button
-                className="rounded-full p-1 bg-red-500 absolute right-10 top-1/2 -translate-y-1/2 cursor-pointer hover:bg-red-600 transition-colors"
-                onClick={() => setIsMediaPlayerOpen(false)}
+            <div className="aspect-video w-full max-h-[65dvh]">
+              <iframe
+                key={videos[currentVideoIndex].id}
+                src={videos[currentVideoIndex].embedUrl}
+                className="w-full h-full rounded-lg border border-[var(--line)] bg-black"
+                title={videos[currentVideoIndex].title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
               />
+            </div>
+            <div className="flex items-center justify-between gap-3 mt-3 text-sm">
               <button
-                className="rounded-full p-1 bg-yellow-500 absolute right-6 top-1/2 -translate-y-1/2"
-                onClick={() => setIsMediaPlayerOpen(false)}
-              />
-              <button className="rounded-full p-1 bg-green-500 absolute right-2 top-1/2 -translate-y-1/2" />
-            </div>
-            <div className="flex-1 p-4 overflow-hidden flex flex-col">
-              {/* Video Player */}
-              <div className="flex-1 mb-4">
-                <iframe
-                  src={videos[currentVideoIndex].embedUrl}
-                  className="w-full h-full rounded-lg border border-gray-600"
-                  title={videos[currentVideoIndex].title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-
-              {/* Video Controls */}
-              <div className="rounded-lg">
-                <div className="flex items-center justify-between mb-2">
+                type="button"
+                className="chip px-3 py-1"
+                onClick={() =>
+                  setCurrentVideoIndex((p) => (p - 1 + videos.length) % videos.length)
+                }
+              >
+                ← previous
+              </button>
+              <div className="flex gap-1.5" role="tablist" aria-label="Videos">
+                {videos.map((v, i) => (
                   <button
-                    onClick={() =>
-                      setCurrentVideoIndex(
-                        (prev) => (prev - 1 + videos.length) % videos.length
-                      )
-                    }
-                    className={`px-4 py-2 rounded-lg transition-colors ${
-                      isDark ? "text-gray-200" : "text-gray-800"
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === currentVideoIndex}
+                    aria-label={v.title}
+                    onClick={() => setCurrentVideoIndex(i)}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      i === currentVideoIndex ? "w-6 bg-[var(--accent)]" : "w-1.5 bg-[var(--faint)]"
                     }`}
-                  >
-                    ← previous
-                  </button>
-
-                  {/* <div className="flex gap-2">
-                    {videos.map((_, index) => (
-                      <button
-                        key={index}
-                        onClick={() => setCurrentVideoIndex(index)}
-                        className={`w-3 h-3 rounded-full transition-colors ${
-                          index === currentVideoIndex
-                            ? "bg-white"
-                            : "bg-gray-500"
-                        }`}
-                      />
-                    ))}
-                  </div> */}
-                  {/* <div className="text-xs text-gray-400 text-center">
-                    use ← → arrow keys to switch videos, esc to close
-                  </div> */}
-
-                  <button
-                    onClick={() =>
-                      setCurrentVideoIndex((prev) => (prev + 1) % videos.length)
-                    }
-                    className={`px-4 py-2 rounded-lg transition-colors ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
-                    next →
-                  </button>
-                </div>
+                  />
+                ))}
               </div>
+              <button
+                type="button"
+                className="chip px-3 py-1"
+                onClick={() => setCurrentVideoIndex((p) => (p + 1) % videos.length)}
+              >
+                next →
+              </button>
             </div>
-          </div>
+          </Window>
         </div>
       )}
 
-      {/* Taskbar menu */}
+      {/* photo viewer */}
+      {lightbox && (
+        <div
+          className="scrim fixed inset-0 z-40 flex items-center justify-center p-2 pb-20 lg:p-8"
+          onClick={(e) => e.target === e.currentTarget && setLightbox(null)}
+        >
+          <Window
+            title={`photo ${lightbox.index + 1} of ${lightbox.photos.length}`}
+            expanded
+            solid
+            selected
+            className="w-full max-w-4xl flex flex-col"
+            bodyClassName="p-3"
+            onClose={() => setLightbox(null)}
+            onMinimize={() => setLightbox(null)}
+          >
+            <figure>
+              <img
+                key={lightbox.photos[lightbox.index].src}
+                src={lightbox.photos[lightbox.index].src}
+                alt={lightbox.photos[lightbox.index].alt}
+                className="fade-img w-full max-h-[68dvh] object-contain rounded-lg bg-black"
+              />
+              <figcaption className="mt-3 flex items-center justify-between gap-3 text-sm">
+                <button
+                  type="button"
+                  className="chip px-2 py-0.5 shrink-0"
+                  aria-label="Previous photo"
+                  onClick={() =>
+                    setLightbox({
+                      ...lightbox,
+                      index: (lightbox.index - 1 + lightbox.photos.length) % lightbox.photos.length,
+                    })
+                  }
+                >
+                  ←
+                </button>
+                <span className="text-center text-[var(--muted)]">
+                  {lightbox.photos[lightbox.index].caption}
+                </span>
+                <button
+                  type="button"
+                  className="chip px-2 py-0.5 shrink-0"
+                  aria-label="Next photo"
+                  onClick={() =>
+                    setLightbox({
+                      ...lightbox,
+                      index: (lightbox.index + 1) % lightbox.photos.length,
+                    })
+                  }
+                >
+                  →
+                </button>
+              </figcaption>
+            </figure>
+          </Window>
+        </div>
+      )}
+
       <Taskbar theme={theme} />
     </div>
   );

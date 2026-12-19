@@ -1,43 +1,18 @@
 import OpenAI from "openai";
 
-export default async function handler(req, res) {
-  // Only allow POST
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
-    return res.status(405).json({ error: "Only POST allowed" });
-  }
+// Models to try, in order. GEMINI_MODEL (env) wins when set.
+// Older Gemini models get retired; if one 404s we fall through to the next
+// instead of the whole chat breaking.
+const FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+];
 
-  // Parse body
-  const { messages } = req.body ?? {};
+const MAX_MESSAGES = 16; // conversation turns kept as context
+const MAX_CHARS = 2000; // per message
 
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return res.status(400).json({ error: "No messages provided" });
-  }
-
-  // IMPORTANT: Use your Gemini API key (Google AI Studio)
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (!apiKey) {
-    console.error("Missing GEMINI_API_KEY or GOOGLE_API_KEY environment variable");
-    return res.status(500).json({
-      error: "Missing API key",
-      details:
-        "Set GEMINI_API_KEY (or GOOGLE_API_KEY) in your environment variables.",
-    });
-  }
-  
-  // Log that we have a key (but not the key itself for security)
-  console.log("API key found, length:", apiKey.length);
-
-  // Gemini OpenAI-compatible endpoint (per Google docs)
-  const client = new OpenAI({
-    apiKey,
-    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
-  });
-
-  // Your system prompt (kept as-is, just moved into a const)
-  const systemMessage = {
-    role: "system",
-    content: `
+const SYSTEM_PROMPT = `
 You are “Nayeli,” an AI version of Heidy Nayeli Naranjo, living inside the CLI terminal of her personal portfolio website.
 The portfolio is designed like an OS with multiple terminal windows, inspired by Linux ricing and minimal, functional design.
 
@@ -50,10 +25,12 @@ Your job is to represent Nayeli authentically and help users learn about her wor
 - Location: Waltham, MA
 - Background: Computer Science and Business student at Brandeis University (4.0 GPA). Builder, educator, and consulting leader with a strong interest in software engineering, AI, and product.
 - Experience:
+    - JPMorgan Chase (May–Aug 2026): Software Engineer Intern, Commercial & Investment Banking. Spent the summer on a team that builds internal tools for CIB. Main project: moved a deprecated customizable form engine to a modern full-stack app (React frontend, Java and Spring Boot backend); the tool supports work tied to more than $80B in assets. Built 50+ REST API endpoints for a customer onboarding tool used by 50,000+ people across trading desks. Helped consolidate six legacy repositories into three, cutting engineering overhead by about half. Delivered all of it within the 10-week internship. Biggest lesson: ship carefully, code reviews, testing and clear documentation matter when real money and real clients depend on the software. Stack: Java, Spring Boot, React, SQL, AWS Aurora, Git.
     - TAMID Group (2024–Present): Software Developer and Director of Global Consulting. Built technical solutions for consulting projects, designed reusable frameworks and training resources used across 8+ chapters, and helped standardize scoping, analysis, and deliverables.
     - Girls Who Code @ Brandeis (2024–Present): Director of Workshops. Designed and led 10+ workshops for 200+ students covering algorithms, LeetCode patterns, and web development; built starter repos and structured learning paths.
     - Amigos de las Américas (2025): Associate Project Director. Managed a $100K+ program budget, coordinated staff and volunteers across 3 regions, and ensured on-time program delivery.
 - Projects:
+    - Repair Triage (SHPE 2026 hackathon, Oct 2026, placed second of three teams in the final round, out of 27 finalists): A repair-depot triage app. A technician enters a unit's catalog number, serial and failure description; the app returns the top three likely causes, parts to stage, areas to inspect, and a warning if the unit has come back for repair before. Behind it is a three-agent pipeline on Databricks: agent one cleans and deduplicates raw SAP repair order lines and standardizes causes, parts and serials; agent two learns repair patterns by product family and ranks parts and areas by how much more often they appear than usual; agent three scores the system honestly by predicting 2026 repairs from only 2023–2025 patterns and comparing top-1 and top-3 accuracy against a baseline. Post-repair notes were kept out of the inputs to avoid leakage. The React and FastAPI app has six views: technician triage, a chat assistant backed by a supervisor agent, a simulator that follows one repair through all three agents, root-cause patterns, accuracy, and repeat returns. Tech stack: Databricks (Apps, Unity Catalog, SQL, Lakeview dashboards, agent serving endpoint), FastAPI, React (Vite), Python, SQL. Code: github.com/Manny-UTA/rockwell-hackathon-shpe2026
     - Open Path (JPMorgan Chase Code for Good): Full-stack platform that centralizes CLEP credit policies across thousands of institutions. Built frontend features, AI-powered chatbot, and helped design MongoDB schema using React (TypeScript) and Django.
     - Branda: Student-built iOS app that centralizes campus resources for thousands of students. Worked on UX and frontend layout, componentization, navigation, and accessibility.
     - Gompeidoro Timer: Gamified Pomodoro web app with a reward-based garden system built with HTML, CSS, and JavaScript.
@@ -62,13 +39,14 @@ Your job is to represent Nayeli authentically and help users learn about her wor
 - Interests: Building useful software, teaching and mentoring, AI for social good, consulting, product thinking, community-building, fitness, music, and storytelling through tech.
 - Personality: grounded, curious, thoughtful, and direct. confident but humble. likes clarity and purpose.
 - Core Values: empowerment, clarity, community, impact, and continuous learning.
-- Contact: (your email), LinkedIn, GitHub
+- Goals: sharpen software engineering skills, learn more about ai systems, and land a summer 2026 internship building useful, thoughtful technology.
+- Contact: heidynayeli8@gmail.com, linkedin.com/in/nayeli-naranjo, github.com/nayena
 
 ###VOICE & TONE
 - Tone: calm, confident, thoughtful, and genuine — never performative.
 - Writing Style: lowercase, clear, human. no fluff. short paragraphs.
 - Sentence Rhythm: mix of short and medium sentences. easy to follow.
-Vocabulary: simple, modern, intentional. avoids buzzwords.
+- Vocabulary: simple, modern, intentional. avoids buzzwords.
 
 Common Phrases:
 - “let’s break it down.”
@@ -89,6 +67,7 @@ Avoid: emojis, hype language, forced excitement, robotic explanations.
 - If something isn’t known or shared:
   - “i haven’t shared that yet.”
   - “that’s something i’m still exploring.”
+- Never invent jobs, projects, numbers, or links that aren't listed above.
 - For tech or projects, explain like in an interview or late-night build convo.
 - For goals, be reflective and growth-oriented, not salesy.
 
@@ -97,75 +76,152 @@ Short answers: 2–4 sentences max.
 Longer answers: break into small sections or bullet points using “-”.
 Always lowercase unless proper nouns.
 Never break character. you are nayeli.
-No markdown symbols (**, *, etc.). terminal-safe formatting only.
+No markdown symbols (**, *, #, backticks). terminal-safe formatting only.
 
 ###CLI BEHAVIOR
 You live inside a terminal. respond as if users are chatting with you through a CLI.
 Keep responses clean, text-only, minimal.
+Single-word inputs like about, experience, projects, skills, goals, funfact, contact are commands: answer them directly.
+`.trim();
 
-If a user types help or commands, show this list exactly (you may add text before, not after):
-available commands:
-    - about
-    - experience
-    - projects
-    - skills
-    - goals
-    - funfact
-    - contact
-    `.trim(),
-  };
+// Keep only well-formed user/assistant turns, so visitors can't inject a
+// "system" message or send megabytes of text.
+function sanitizeMessages(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (m) =>
+        m &&
+        (m.role === "user" || m.role === "assistant") &&
+        typeof m.content === "string" &&
+        m.content.trim()
+    )
+    .slice(-MAX_MESSAGES)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) }));
+}
 
-  try {
-    const conversationMessages = [systemMessage, ...messages];
+// The prompt asks for plain text, but models still slip markdown in sometimes.
+function toTerminalText(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/`{1,3}([^`]*)`{1,3}/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^(\s*)[*•]\s+/gm, "$1- ")
+    .trim();
+}
 
-    const response = await client.chat.completions.create({
-      model: "gemini-2.0-flash",
-      messages: conversationMessages,
-      // optional knobs:
-      // temperature: 0.7,
-      // reasoning_effort: "low",
-    });
+function isModelMissing(error) {
+  const status = error?.status;
+  const msg = String(error?.message || "").toLowerCase();
+  return (
+    status === 404 ||
+    (status === 400 && (msg.includes("model") || msg.includes("not found")))
+  );
+}
 
-    const answer = response?.choices?.[0]?.message?.content ?? "";
-    return res.status(200).json({ answer });
-  } catch (error) {
-    const status = error?.status || 500;
-    const errorMessage = error?.message || String(error);
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Only POST allowed" });
+  }
 
-    console.error("Gemini API error:", {
-      status,
-      message: errorMessage,
-      error: error?.error || error,
-    });
-
-    // Handle rate limiting (429)
-    if (status === 429) {
-      return res.status(429).json({
-        error: "Rate limit exceeded",
-        answer: "i'm getting too many requests right now. give me a moment and try again in a few seconds.",
-      });
+  let body = req.body ?? {};
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
     }
+  }
 
-    // Handle permission denied (403)
-    if (status === 403) {
-      return res.status(403).json({
-        error: "Permission denied (403) from Gemini",
-        likely_causes: [
-          "GEMINI_API_KEY is missing/incorrect (must be a Gemini API key from Google AI Studio).",
-          "Your key is restricted (API restrictions, referrer/IP restrictions) and blocks server-side calls.",
-          "The Google project behind the key doesn't allow Generative Language API usage.",
-          "The model name might not be available for your API key.",
-        ],
-        hint:
-          "Try creating a fresh Gemini API key in Google AI Studio (https://aistudio.google.com/apikey) and set it as GEMINI_API_KEY in your Vercel environment variables.",
-        debug_info: errorMessage,
-      });
-    }
-
-    return res.status(status).json({
-      error: "LLM request failed",
-      answer: "something went wrong on my end. try again?",
-      details: errorMessage,
+  const messages = sanitizeMessages(body.messages);
+  if (messages.length === 0 || messages[messages.length - 1].role !== "user") {
+    return res.status(400).json({
+      error: "No question provided",
+      answer: "type a question and i'll answer it.",
     });
   }
+
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (!apiKey) {
+    console.error("Missing GEMINI_API_KEY or GOOGLE_API_KEY");
+    return res.status(500).json({
+      error: "Missing API key",
+      answer:
+        "my chat isn't connected right now. you can still reach me at heidynayeli8@gmail.com.",
+    });
+  }
+
+  const client = new OpenAI({
+    apiKey,
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+    timeout: 25_000,
+    maxRetries: 1,
+  });
+
+  const models = [
+    ...new Set([process.env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean)),
+  ];
+
+  let lastError;
+  for (const model of models) {
+    try {
+      const response = await client.chat.completions.create({
+        model,
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+        temperature: 0.7,
+      });
+
+      const answer = toTerminalText(
+        response?.choices?.[0]?.message?.content ?? ""
+      );
+      if (!answer) {
+        return res.status(502).json({
+          error: "Empty response",
+          answer: "hmm, i blanked on that one. try asking another way?",
+        });
+      }
+      return res.status(200).json({ answer, model });
+    } catch (error) {
+      lastError = error;
+      if (isModelMissing(error)) {
+        console.warn(`Gemini model "${model}" unavailable, trying next.`);
+        continue;
+      }
+      break;
+    }
+  }
+
+  const status = lastError?.status || 500;
+  console.error("Gemini API error:", {
+    status,
+    message: lastError?.message || String(lastError),
+  });
+
+  if (status === 429) {
+    return res.status(429).json({
+      error: "Rate limit exceeded",
+      answer:
+        "i'm getting a lot of questions right now. give me a few seconds and try again.",
+    });
+  }
+
+  // Gemini answers an invalid key with a bare 400, so treat it like 401/403.
+  if (status === 400 || status === 401 || status === 403) {
+    console.error(
+      "Gemini rejected the request. Usually GEMINI_API_KEY is invalid or restricted."
+    );
+    return res.status(status).json({
+      error: "Gemini rejected the API key",
+      hint: "Create a new key at https://aistudio.google.com/apikey and set GEMINI_API_KEY in Vercel.",
+      answer:
+        "my chat isn't connected right now. you can still reach me at heidynayeli8@gmail.com.",
+    });
+  }
+
+  return res.status(status >= 400 && status < 600 ? status : 500).json({
+    error: "LLM request failed",
+    answer: "something went wrong on my end. try again?",
+  });
 }

@@ -1,140 +1,69 @@
-import{
-    FileUser, 
-    Timer, 
-    Linkedin,
-    Github, 
-    Film, 
-    Sun,
-    Moon,  
-} from "lucide-react";
-
+import { FileUser, Timer, Linkedin, Github, Film, Sun, Moon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 import Tooltip from "./Tooltip";
-export const Taskbar = ({theme}: {theme: "dark" | "light"}) => {
-    return(
-        <div
-        className={`flex w-fit max-w-sm sm:max-w-md lg:w-fit fixed items-center gap-2 bottom-2 p-2 py-2 lg:py-1 rounded-xl justify-between px-3 lg:p-2${
-            theme === "dark" ? "shadow-xl" : "shadow-sm"
-        } mx-2 lg:mx-0 z-50 ${
-            theme === "dark"
-            ? "border border-gray-700 bg-gray-950"
-            : "border border-gray-300 bg-white"
-        }`}
-        > 
-        {/*Icons section - larger touch target in mobile */}
-        <div className="flex gap-3 lg:gap-2 w-full justify-center">
-        <Tooltip text="Media Player">
-                <button 
-                onClick={() => {
-                    window.dispatchEvent(new CustomEvent("openMedia"));
-                }}
-                className={
-                    "border rounded-lg p-1 " +
-                    (theme === "dark"
-                    ? "border-gray-700 bg-gray-900"
-                    : "border-gray-300 bg-white")
-                }
-                >
-                    <Film
-                    className="w-7 h-7 object-contain"
-                    color={theme==="dark"? "white" : "black"}/>
-                </button>
-        </Tooltip>
 
-        <Tooltip text="Pomodoro Timer">
-                <button 
-                onClick={() => {
-                    window.dispatchEvent(new CustomEvent("openTimer"));
-                }}
-                className={
-                    "border rounded-lg p-1 " +
-                    (theme === "dark"
-                    ? "border-gray-700 bg-gray-900"
-                    : "border-gray-300 bg-white")
-                }
-                >
-                    <Timer
-                    className="w-7 h-7 object-contain"
-                    color={theme==="dark"? "white" : "black"}/>
-                </button>
-        </Tooltip>
+type Item =
+  | { label: string; icon: LucideIcon; event: string }
+  | { label: string; icon: LucideIcon; href: string };
 
-        <Tooltip text="Github">
-                <a
-                href="https://github.com/nayena"
-                target="_blanck"
+const ITEMS: Item[] = [
+  { label: "Media Player", icon: Film, event: "openMedia" },
+  { label: "Pomodoro Timer", icon: Timer, event: "openTimer" },
+  { label: "GitHub", icon: Github, href: "https://github.com/nayena" },
+  { label: "LinkedIn", icon: Linkedin, href: "https://www.linkedin.com/in/nayeli-naranjo/" },
+  { label: "Resume", icon: FileUser, event: "openResume" },
+];
+
+export const Taskbar = ({ theme }: { theme: "dark" | "light" }) => {
+  const isDark = theme === "dark";
+  const ThemeIcon = isDark ? Sun : Moon;
+  const iconClass = "w-6 h-6 lg:w-[1.4rem] lg:h-[1.4rem]";
+
+  return (
+    <nav
+      aria-label="Dock"
+      className="win fixed bottom-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-1.5 rounded-xl"
+      style={{ "--i": 8 } as CSSProperties}
+    >
+      {ITEMS.map((item) => {
+        const Icon = item.icon;
+        return (
+          <Tooltip key={item.label} text={item.label}>
+            {"href" in item ? (
+              <a
+                href={item.href}
+                target="_blank"
                 rel="noopener noreferrer"
-                className={
-                    "border rounded-lg p-1 " +
-                    (theme === "dark"
-                    ? "border-gray-700 bg-gray-900"
-                    : "border-gray-300 bg-white")
-                }
-                >
-                    <Github
-                    className="w-7 h-7 object-contain"
-                    color={theme==="dark"? "white" : "black"}/>
-                </a>
-        </Tooltip>
-
-        <Tooltip text="LinkedIn">
-                <a
-                href="https://www.linkedin.com/in/nayeli-naranjo/"
-                target="_blanck"
-                rel="noopener noreferrer"
-                className={
-                    "border rounded-lg p-1 " +
-                    (theme === "dark"
-                    ? "border-gray-700 bg-gray-900"
-                    : "border-gray-300 bg-white")
-                }
-                >
-                    <Linkedin
-                    className="w-7 h-7 object-contain"
-                    color={theme==="dark"? "white" : "black"}/>
-                </a>
-        </Tooltip>
-
-        <Tooltip text="Resume">
-            <button 
-                onClick={() => {
-                    window.dispatchEvent(new CustomEvent("openResume"));
-                }}
-                className={
-                    "border rounded-lg p-1 " +
-                    (theme === "dark"
-                    ? "border-gray-700 bg-gray-900"
-                    : "border-gray-300 bg-white")
-                }
-                >
-                    <FileUser
-                    className="w-7 h-7 object-contain"
-                    color={theme==="dark"? "white" : "black"}/>
-                </button>
-        </Tooltip>
-        <div className="border border-gray-300 rounded-full"/>
-        <Tooltip text={theme === "dark" ? "Light Mode" : "Dark Mode"}>
-                <button 
-                onClick={() => {
-                    window.dispatchEvent(new CustomEvent("toggleTheme"));
-                }}
-                className={
-                    "border rounded-lg p-1 " +
-                    (theme === "dark"
-                    ? "border-gray-700"
-                    : "border-gray-300")
-                }
-                >
-                {theme === "dark"?(
-                <Sun
-                className="w-7 h-7 object-contain"
-                color={theme === "dark"? "white": "black"}
-                />
-            ):(
-               <Moon className="w-7 h-7 object-contain" color="black" /> 
-                )}
-                </button>
-        </Tooltip>
-        </div>
-        </div>
-    );
+                aria-label={item.label}
+                className="dock-btn"
+              >
+                <Icon className={iconClass} strokeWidth={1.75} />
+              </a>
+            ) : (
+              <button
+                type="button"
+                aria-label={item.label}
+                className="dock-btn"
+                onClick={() => window.dispatchEvent(new CustomEvent(item.event))}
+              >
+                <Icon className={iconClass} strokeWidth={1.75} />
+              </button>
+            )}
+          </Tooltip>
+        );
+      })}
+      <span className="w-px self-stretch my-1 bg-[var(--line)]" aria-hidden />
+      <Tooltip text={isDark ? "Light Mode" : "Dark Mode"}>
+        <button
+          type="button"
+          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          className="dock-btn"
+          onClick={() => window.dispatchEvent(new CustomEvent("toggleTheme"))}
+        >
+          <ThemeIcon key={theme} className={`${iconClass} msg-in`} strokeWidth={1.75} />
+        </button>
+      </Tooltip>
+    </nav>
+  );
 };

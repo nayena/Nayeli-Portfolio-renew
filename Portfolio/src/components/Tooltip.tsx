@@ -2,7 +2,7 @@ import React, {useState, useEffect} from "react";
 
 interface TooltipProps{
     children: React.ReactNode; 
-    text: String;
+    text: string;
 }
 const Tooltip: React.FC<TooltipProps> = ({children, text}) => {
     const [isHovered , setIsHovered] = useState(false);
@@ -35,7 +35,7 @@ const Tooltip: React.FC<TooltipProps> = ({children, text}) => {
         };
         if (isHovered){
             document.addEventListener("click", handleClickOutside);
-            document.addEventListener("touchStart", handleClickOutside);
+            document.addEventListener("touchstart", handleClickOutside);
         }
         return() => {
             document.removeEventListener("click", handleClickOutside);
@@ -52,7 +52,7 @@ const Tooltip: React.FC<TooltipProps> = ({children, text}) => {
         >
         {children}
         {isHovered && (
-            <div className="absolute bottom-full mb-2 w-auto text-xs  text-white bg-gray-900 rounded-md shadow-lg whitespace-nowrap z-10">
+            <div role="tooltip" className="msg-in pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-900/95 border border-gray-700 rounded-md whitespace-nowrap z-10">
                 {text}
             </div>
         )}

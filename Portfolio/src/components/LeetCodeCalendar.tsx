@@ -40,7 +40,7 @@ const LeetCodeCalendar: React.FC<SubmissionCalendarProps> = ({
   };
 
   const getColor = (count: number) => {
-    if (count === 0) return "bg-gray-700";
+    if (count === 0) return isDark ? "bg-gray-800 text-gray-400" : "bg-gray-200 text-gray-500";
     if (count <= 2) return "bg-green-800";
     if (count <= 5) return "bg-green-600";
     if (count <= 10) return "bg-green-400";
@@ -57,7 +57,7 @@ const LeetCodeCalendar: React.FC<SubmissionCalendarProps> = ({
     const endDate = new Date(year, month + 1, 0);
 
     const daysInMonth = [];
-    let currentDate = new Date(startDate);
+    const currentDate = new Date(startDate);
     while (currentDate <= endDate) {
       daysInMonth.push(new Date(currentDate));
       currentDate.setDate(currentDate.getDate() + 1);
@@ -93,9 +93,15 @@ const LeetCodeCalendar: React.FC<SubmissionCalendarProps> = ({
                 text={`${count} submissions on ${day.toDateString()}`}
               >
                 <div
-                  className={`w-full aspect-square flex items-center justify-center rounded-lg ${color}`}
+                  className={`w-full aspect-square flex items-center justify-center rounded-lg transition-transform duration-200 hover:scale-105 ${color} ${
+                    day.toDateString() === today.toDateString()
+                      ? "ring-1 ring-[var(--accent)]"
+                      : ""
+                  }`}
                 >
-                  <span className="text-white text-xs">{day.getDate()}</span>
+                  <span className={`text-xs ${count ? "text-white" : ""}`}>
+                    {day.getDate()}
+                  </span>
                 </div>
               </Tooltip>
             );
@@ -121,11 +127,9 @@ const LeetCodeCalendar: React.FC<SubmissionCalendarProps> = ({
   return (
     <div className="flex flex-col items-center mt-4 w-full px-4">
       <p
-        className={` text-sm mb-2 self-center ${
-          isDark ? "text-gray-200" : "text-gray-800"
-        }`}
+        className="text-xs mb-2 self-center text-[var(--muted)]"
       >
-        week's submissions
+        this week's submissions
       </p>
       <div className="grid grid-cols-7 gap-2 w-full text-center">
         {daysInWeek.map((day, index) => {
@@ -137,21 +141,17 @@ const LeetCodeCalendar: React.FC<SubmissionCalendarProps> = ({
               text={`${count} submissions on ${day.toLocaleDateString()}`}
             >
               <div className="flex flex-col items-center gap-1">
-                <span
-                  className={`text-xs text-gray-400 ${
-                    isDark ? "text-gray-200" : "text-gray-800"
-                  }`}
-                >
+                <span className="text-xs text-[var(--muted)]">
                   {daysOfWeek[index]}
                 </span>
                 <div
-                  className={`w-8 h-8 flex items-center justify-center rounded-sm ${color}`}
+                  className={`w-8 h-8 flex items-center justify-center rounded-md ${color} ${
+                    day.toDateString() === today.toDateString()
+                      ? "ring-1 ring-[var(--accent)]"
+                      : ""
+                  }`}
                 >
-                  <span
-                    className={`text-white text-xs ${
-                      isDark ? "text-gray-200" : "text-gray-800"
-                    }`}
-                  >
+                  <span className={`text-xs ${count ? "text-white" : ""}`}>
                     {day.getDate()}
                   </span>
                 </div>

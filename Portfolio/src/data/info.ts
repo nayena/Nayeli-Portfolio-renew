@@ -1,5 +1,40 @@
 export const experiencesData = [
   {
+    title: "Software Engineer Intern @ JPMorgan Chase",
+    window: "JPMorgan Chase",
+    date: "May – Aug 2026",
+    summary:
+      "Modernized internal banking tools and built backend services for a customer onboarding platform used across trading desks.",
+    description: `I spent the summer on a team that builds internal tools for Commercial and Investment Banking. My main project was moving a deprecated customizable form engine to a modern full-stack app with a React frontend and a Java and Spring Boot backend. The tool supports work tied to more than $80B in assets.
+
+I also built more than 50 REST API endpoints for a customer onboarding tool used by over 50,000 people across trading desks. On the infrastructure side, I helped consolidate six legacy repositories into three, which cut engineering overhead by about half. I delivered all of it within the 10-week internship.
+
+Working in a large bank taught me how to ship carefully: code reviews, testing and clear documentation matter when real money and real clients depend on the software.`,
+    image: "/jpmc-team.jpg",
+    gallery: [
+      {
+        src: "/jpmc-backdrop.jpg",
+        thumb: "/jpmc-backdrop-thumb.jpg",
+        alt: "Nayeli smiling in front of a JPMorgan Chase step-and-repeat backdrop",
+        caption: "at jpmorgan chase",
+      },
+      {
+        src: "/jpmc-team.jpg",
+        thumb: "/jpmc-team-thumb.jpg",
+        alt: "Nayeli and seven colleagues sitting on a couch in an office meeting room",
+        caption: "with the team",
+      },
+      {
+        src: "/jpmc-chicago.jpg",
+        thumb: "/jpmc-chicago-thumb.jpg",
+        alt: "Nayeli with a large group on a boat deck, the Chicago skyline and Navy Pier ferris wheel behind them in the fog",
+        caption: "out on lake michigan in chicago",
+      },
+    ],
+    stack: ["Java", "Spring Boot", "React", "SQL", "AWS Aurora", "Git"],
+    links: [{ name: "JPMorgan Chase", url: "https://www.jpmorganchase.com" }],
+  },
+  {
     title: "Software Developer @ TAMID Group",
     window: "TAMID",
     date: "Sep 2024 – Present",
@@ -37,6 +72,50 @@ export const experiencesData = [
   },
 ];
 export const projectsData = [
+  {
+    title: "Repair Triage — SHPE 2026 Hackathon",
+    window: "Repair Triage",
+    date: "Oct 2026",
+    description: `When a broken unit comes into a repair depot, a technician enters its catalog number, serial and failure description. Our app returns the top three likely causes, the parts to stage, the areas to inspect, and a warning if the same unit has come back for repair before.
+
+Behind it is a three-agent pipeline on Databricks. The first agent cleans and deduplicates raw SAP repair order lines and standardizes the causes, parts and serial numbers. The second learns repair patterns by product family and ranks parts and areas by how much more often they appear than usual. The third scores the system honestly: it predicts 2026 repairs using only 2023 to 2025 patterns and compares top-1 and top-3 accuracy against a baseline. We also kept post-repair notes out of the inputs so the answers couldn't leak into the predictions.
+
+The React and FastAPI app has six views: technician triage, a chat assistant backed by a supervisor agent, a simulator that follows one repair through all three agents, root-cause patterns, accuracy, and repeat returns. We placed second of three teams in the final round, out of 27 finalists.`,
+    image: "/repair-triage.svg",
+    gallery: [
+      {
+        src: "/shpe-stage.jpg",
+        thumb: "/shpe-stage-thumb.jpg",
+        alt: "Nayeli and two teammates on stage beside a large screen showing the Repair Triage Agent slide",
+        caption: "presenting repair triage agent on stage",
+      },
+      {
+        src: "/shpe-judges.jpg",
+        thumb: "/shpe-judges-thumb.jpg",
+        alt: "Nayeli speaking at a SHPE 2026 National Convention podium while the slide is shared with judges on a video call",
+        caption: "pitching to the judges, in the room and on the call",
+      },
+      {
+        src: "/shpe-team.jpg",
+        thumb: "/shpe-team-thumb.jpg",
+        alt: "Nayeli and two teammates smiling with their laptops in the convention hall",
+        caption: "the team at the SHPE 2026 National Convention in Indianapolis",
+      },
+    ],
+    stack: [
+      "Databricks (Apps, Unity Catalog, SQL, Lakeview dashboards, agent serving endpoint)",
+      "FastAPI",
+      "React (Vite)",
+      "Python",
+      "SQL",
+    ],
+    links: [
+      {
+        name: "GitHub",
+        url: "https://github.com/Manny-UTA/rockwell-hackathon-shpe2026",
+      },
+    ],
+  },
   {
     title: "Open Path — JPMorgan Chase Code for Good",
     window: "Open Path",
