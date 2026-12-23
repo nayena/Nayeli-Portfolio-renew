@@ -1,3 +1,5 @@
+import type { ClientProject } from "../types/index";
+
 export const experiencesData = [
   {
     title: "Software Engineer Intern @ JPMorgan Chase",
@@ -35,12 +37,48 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
     links: [{ name: "JPMorgan Chase", url: "https://www.jpmorganchase.com" }],
   },
   {
-    title: "Software Developer @ TAMID Group",
+    title: "Software Developer @ TAMID Group — Tutterra & The Conspectus",
     window: "TAMID",
     date: "Sep 2024 – Present",
     description:
       "As a software developer at TAMID, I worked on building technical solutions to support consulting engagements for real clients. I collaborated with cross-functional teams to translate ambiguous business problems into working software, contributing frontend components and data-driven features that improved analysis and client deliverables.",
     image: "/TAMID.jpg",
+    // photos ({ src, thumb, alt, caption }) and stack show up once filled in
+    clients: [
+      {
+        name: "Tutterra",
+        role: "Software Engineer and PM",
+        description:
+          "A peer-to-peer learning platform where teens tutor and learn from each other. It uses AI to help students find a good match and get support before, during and after a lesson, with bite-sized lessons and game-like rewards to keep learning fun.",
+        url: "https://tutterra.com/",
+        photos: [
+          {
+            src: "/tamid-tutterra.jpg",
+            thumb: "/tamid-tutterra-thumb.jpg",
+            alt: "Nayeli and four teammates presenting beside a large screen showing the Tutterra logo and the words Unlock the Joy of Learning",
+            caption: "presenting tutterra",
+          },
+        ],
+        stack: [],
+      },
+      {
+        name: "The Conspectus",
+        role: "Software Engineer",
+        description:
+          "An intelligence platform that helps teams understand how influential people are likely to act. It gathers news, filings and transcripts, breaks them into cited claims, and maps the relationships between people and institutions. It's built for work like financial services, strategy, journalism and prediction markets.",
+        url: "https://www.theconspectus.com/",
+        photos: [],
+        stack: [],
+      },
+    ] as ClientProject[],
+    gallery: [
+      {
+        src: "/tamid-team.jpg",
+        thumb: "/tamid-team-thumb.jpg",
+        alt: "Nayeli and the TAMID team smiling in a mirror selfie by a staircase",
+        caption: "with the tamid team",
+      },
+    ],
     links: [{ name: "Learn about TAMID", url: "https://tamidgroup.org" }],
   },
   {
@@ -167,6 +205,39 @@ The React and FastAPI app has six views: technician triage, a chat assistant bac
       {
         name: "GitHub",
         url: "https://github.com/Manny-UTA/rockwell-hackathon-shpe2026",
+      },
+    ],
+  },
+  {
+    title: "March Madness Predictor — Brandeis Datathon 2026",
+    window: "March Madness",
+    date: "Mar 2026 · team of 2 · 2nd place, graduate students",
+    summary:
+      "A machine learning ensemble that predicts NCAA tournament games, scored on 17 seasons of history with a 0.188 Brier score. Won 2nd place in the Brandeis Business School among graduate students.",
+    description: `Can data predict tournament chaos? Daniel and I analyzed 1,070 NCAA tournament games from 2008 to 2025 to find what separates deep runs from early exits, then projected those patterns onto the 2026 bracket.
+
+We combined data from KenPom, BartTorvik, 538, EvanMiya, Elo ratings and conference stats, using only pre-tournament numbers so the model never saw the answers. From this we built 48 features comparing each pair of teams, including the Four Factors (shooting, turnovers, rebounding, free throws), adjusted efficiency, momentum and resume strength. The model is a four-part ensemble: LightGBM and CatBoost blended with logistic regression and a seed-based baseline to keep predictions from getting overconfident. We validated it season by season so it never trained on future games, and calibrated the probabilities so a 70% pick really wins about 70% of the time.
+
+The most interesting finding: the strongest predictors weren't what fans expect. Late-season momentum, free throw percentage and assist rate mattered most. The final model scored a 0.188 Brier score across 17 seasons of backtesting, and picked Duke to win the 2026 title over Arizona.`,
+    image: "/march-madness.svg",
+    gallery: [
+      {
+        src: "/datathon-award.jpg",
+        thumb: "/datathon-award-thumb.jpg",
+        alt: "Daniel and Nayeli smiling and holding their Brandeis 2026 Datathon certificates of achievement",
+        caption: "2nd place at the brandeis datathon, with daniel",
+      },
+    ],
+    stack: [
+      "Language: Python",
+      "Models: LightGBM, CatBoost, scikit-learn (logistic regression, isotonic calibration)",
+      "Data: Pandas, NumPy",
+      "Visualization: Matplotlib, HTML",
+    ],
+    links: [
+      {
+        name: "GitHub",
+        url: "https://github.com/nayena/Datathon-MarchMadnessPredictor",
       },
     ],
   },

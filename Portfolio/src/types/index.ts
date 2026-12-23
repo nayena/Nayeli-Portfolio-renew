@@ -1,3 +1,20 @@
+export interface Photo {
+  src: string;
+  thumb: string;
+  alt: string;
+  caption: string;
+}
+
+/** A client project listed inside an experience. */
+export interface ClientProject {
+  name: string;
+  role: string;
+  description: string;
+  url: string;
+  photos: Photo[];
+  stack: string[];
+}
+
 export interface NowPlayingData {
   isPlaying?: boolean;
   item: NowPlayingItem | null;

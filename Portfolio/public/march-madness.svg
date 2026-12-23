@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="t d">
+  <title id="t">March Madness predictor</title>
+  <desc id="d">Pre-tournament data becomes 48 matchup features, a four-part ensemble blends them, and the output is a calibrated win probability. Brier score 0.188 over 17 seasons; the 2026 title pick is Duke over Arizona.</desc>
+  <style>
+    text { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; }
+    .k { fill: #93c5fd; font-size: 15px; font-weight: 700; }
+    .t { fill: #e5e7eb; font-size: 13px; }
+    .m { fill: #9ca3af; font-size: 12px; }
+    .box { fill: #0b0f15; stroke: #374151; stroke-width: 1.5; }
+    .hot { fill: #0b0f15; stroke: #93c5fd; stroke-width: 1.5; }
+    .ln { stroke: #4b5563; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+    .br { stroke: #4b5563; stroke-width: 1.5; fill: none; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <rect width="720" height="400" rx="14" fill="#05070b"/>
+  <rect width="720" height="28" rx="14" fill="#9ca3af"/>
+  <rect y="14" width="720" height="14" fill="#9ca3af"/>
+  <text x="360" y="19" text-anchor="middle" font-size="13" fill="#000">bracket - zsh</text>
+  <circle cx="672" cy="14" r="5" fill="#ef4444"/><circle cx="688" cy="14" r="5" fill="#eab308"/><circle cx="704" cy="14" r="5" fill="#22c55e"/>
+
+  <text x="36" y="66" class="m">❯ python predict.py --bracket 2026</text>
+
+  <rect x="36" y="84" width="190" height="124" rx="8" class="box"/>
+  <text x="52" y="110" class="k">1,070 games</text>
+  <text x="52" y="136" class="t">kenpom, torvik,</text>
+  <text x="52" y="154" class="t">538, evanmiya, elo</text>
+  <text x="52" y="192" class="m">2008 to 2025</text>
+
+  <path d="M226 146h32" class="ln"/>
+
+  <rect x="262" y="84" width="180" height="124" rx="8" class="box"/>
+  <text x="278" y="110" class="k">48 features</text>
+  <text x="278" y="136" class="t">four factors,</text>
+  <text x="278" y="154" class="t">momentum, resume</text>
+  <text x="278" y="192" class="m">pre-tournament only</text>
+
+  <path d="M442 146h32" class="ln"/>
+
+  <rect x="478" y="84" width="206" height="124" rx="8" class="hot"/>
+  <text x="494" y="110" class="k">ensemble of 4</text>
+  <text x="494" y="136" class="t">lightgbm + catboost</text>
+  <text x="494" y="154" class="t">+ logistic + seeds</text>
+  <text x="494" y="192" class="m">calibrated</text>
+
+  <rect x="36" y="232" width="648" height="136" rx="10" class="box"/>
+  <text x="56" y="262" class="m">❯ backtest --seasons 17</text>
+  <text x="56" y="298" class="t">Brier score</text>
+  <text x="156" y="298" class="k">0.188</text>
+  <text x="56" y="324" class="m">validated season by season</text>
+  <text x="56" y="348" class="m">2nd place · brandeis datathon</text>
+
+  <text x="400" y="262" class="m">2026 final</text>
+  <text x="400" y="298" class="t">duke</text>
+  <text x="400" y="340" class="t">arizona</text>
+  <path d="M470 293h32v42h-32M502 314h32" class="br"/>
+  <text x="546" y="319" class="k">duke</text>
+</svg>
