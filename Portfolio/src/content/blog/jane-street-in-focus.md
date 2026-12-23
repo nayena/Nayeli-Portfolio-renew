@@ -4,7 +4,7 @@ date: 2026-12-23
 summary: Market making, mock interviews and learning OCaml at the IN FOCUS program in New York.
 ---
 
-Earlier this year I spent a week in New York at Jane Street's IN FOCUS program, on the software engineering track.
+In January 2026 I spent a week in New York at Jane Street's IN FOCUS program, on the software engineering track.
 
 ![Nayeli smiling next to the Jane Street sign in the office lobby](/jane-street-nayeli.jpg)
 ![The Jane Street logo, three open rings, on an office wall](/jane-street-logo.jpg)

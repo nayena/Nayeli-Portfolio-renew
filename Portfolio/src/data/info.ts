@@ -66,6 +66,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
       {
         name: "Tutterra",
         role: "Software Engineer and PM",
+        location: "Remote",
         description:
           "A peer-to-peer learning platform where teens tutor and learn from each other. It uses AI to help students find a good match and get support before, during and after a lesson, with bite-sized lessons and game-like rewards to keep learning fun.",
         url: "https://tutterra.com/",
@@ -82,6 +83,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
       {
         name: "The Conspectus",
         role: "Software Engineer",
+        location: "Remote",
         date: "Aug 2025 – Jan 2026",
         description:
           "An intelligence platform that helps teams understand how influential people are likely to act. It gathers news, filings and transcripts, breaks them into cited claims, and maps the relationships between people and institutions. It's built for work like financial services, strategy, journalism and prediction markets.",

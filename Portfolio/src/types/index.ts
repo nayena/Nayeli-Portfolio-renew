@@ -10,6 +10,7 @@ export interface ClientProject {
   name: string;
   role: string;
   date?: string;
+  location?: string;
   description: string;
   url: string;
   photos: Photo[];
