@@ -14,6 +14,7 @@ const PALETTES = {
     sky: "#05070d",
     ink: [147, 197, 253], // blue-300
     core: [254, 240, 138], // yellow-200, the vortex hearts
+    warm: [245, 176, 106], // lantern light round the hearts
     star: [255, 255, 255],
     alpha: [0.07, 0.5],
   },
@@ -21,6 +22,7 @@ const PALETTES = {
     sky: "#f4f1ea",
     ink: [31, 41, 55], // gray-800
     core: [42, 142, 224], // site accent
+    warm: [190, 98, 30],
     star: [31, 41, 55],
     alpha: [0.06, 0.42],
   },
@@ -154,6 +156,7 @@ export default function AsciiSky({ theme }: { theme: "dark" | "light" }) {
       const xs: number[][] = Array.from({ length: LEVELS }, () => []);
       const ys: number[][] = Array.from({ length: LEVELS }, () => []);
       const cores: [number, number, string][] = [];
+      const warms: [number, number, string, number][] = [];
 
       for (let r = 0; r < rows; r++) {
         const y = r * cellH;
@@ -166,6 +169,7 @@ export default function AsciiSky({ theme }: { theme: "dark" | "light" }) {
           const gy = (phase(c, r + 1) - p0) * (cellW / cellH);
           let tangent = Math.atan2(-gx, gy); // perpendicular to the gradient
           const mask = noise(c * 0.025 - t * 0.02, r * 0.05 + 30); // clear sky vs streams
+          let warmth = 0;
           let intensity = (0.5 + 0.5 * Math.sin(p0)) * (0.35 + mask * 0.85);
 
           // swirls: concentric strokes around each heart
@@ -179,6 +183,7 @@ export default function AsciiSky({ theme }: { theme: "dark" | "light" }) {
             const swirl = k * (0.45 + 0.6 * ring);
             if (swirl > intensity * 0.9) {
               intensity = swirl;
+              warmth = k;
               tangent = Math.atan2(dy, dx) + Math.PI / 2;
             }
             if (d < v.r * 0.14) cores.push([x, y, d < v.r * 0.07 ? "@" : "o"]);
@@ -207,6 +212,10 @@ export default function AsciiSky({ theme }: { theme: "dark" | "light" }) {
           else if (flat) ch = intensity > 0.78 ? "~" : "-";
           else ch = strokeFor(tangent);
 
+          if (warmth > 0.45) {
+            warms.push([x, y, ch, Math.min(1, intensity)]);
+            continue;
+          }
           const level = Math.min(LEVELS - 1, Math.floor(((intensity - 0.5) / 0.5) * LEVELS));
           buckets[level].push(ch);
           xs[level].push(x);
@@ -221,6 +230,13 @@ export default function AsciiSky({ theme }: { theme: "dark" | "light" }) {
         ctx.fillStyle = `rgba(${ir},${ig},${ib},${alpha.toFixed(3)})`;
         const chars = buckets[l];
         for (let i = 0; i < chars.length; i++) ctx.fillText(chars[i], xs[l][i], ys[l][i]);
+      }
+
+      // the inner turns of each swirl glow warm
+      const [wr, wg, wb] = pal.warm;
+      for (const [x, y, ch, k] of warms) {
+        ctx.fillStyle = `rgba(${wr},${wg},${wb},${(a1 * 1.25 * k).toFixed(2)})`;
+        ctx.fillText(ch, x, y);
       }
 
       // vortex hearts

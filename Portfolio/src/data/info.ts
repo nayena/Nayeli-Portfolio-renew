@@ -4,6 +4,7 @@ export const experiencesData = [
   {
     title: "Incoming TIP Software Engineer @ Capital One",
     window: "Capital One",
+    blurb: "joining the technology internship program",
     date: "Summer 2027",
     description:
       "I'm joining Capital One in summer 2027 as a software engineer in the Technology Internship Program (TIP). More to share once I start!",
@@ -13,6 +14,7 @@ export const experiencesData = [
   {
     title: "Software Engineer Intern @ JPMorgan Chase",
     window: "JPMorgan Chase",
+    blurb: "modernized banking tools, built 50+ API endpoints",
     date: "May – Aug 2026",
     summary:
       "Modernized internal banking tools and built backend services for a customer onboarding platform used across trading desks.",
@@ -48,6 +50,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
   {
     title: "Founder, President & CTO @ ColorStack at Brandeis",
     window: "ColorStack",
+    blurb: "community for Black and Latinx students in CS",
     date: "Jan 2025 – Present",
     description:
       "I founded ColorStack at Brandeis and lead it as President and CTO. It started as Branda, and we are now rebranding it as ColorStack. ColorStack is a national community that supports Black and Latinx students in computer science, and our chapter brings that community to Brandeis.",
@@ -57,6 +60,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
   {
     title: "Software Developer @ TAMID Group — Tutterra & The Conspectus",
     window: "TAMID",
+    blurb: "software for two startups, Tutterra and The Conspectus",
     date: "Sep 2024 – May 2026",
     description:
       "As a software developer at TAMID, I worked on building technical solutions to support consulting engagements for real clients. I collaborated with cross-functional teams to translate ambiguous business problems into working software, contributing frontend components and data-driven features that improved analysis and client deliverables.",
@@ -105,6 +109,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
   {
     title: "Director of Global Consulting @ TAMID",
     window: "TAMID Global",
+    blurb: "training and frameworks for TAMID chapters",
     date: "May 2025 – May 2026",
     description:
       "In my global leadership role, I helped design educational frameworks, templates, and training resources used across multiple TAMID chapters. I worked closely with consulting leaders and alumni to improve project scoping, analytical rigor, and student engagement, ensuring consistent, high-quality consulting experiences.",
@@ -114,6 +119,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
   {
     title: "Director of Workshops @ Girls Who Code",
     window: "Girls Who Code",
+    blurb: "technical workshops for 200+ students",
     date: "Sep 2024 – May 2026",
     description:
       "As Director of Workshops, I designed and delivered technical sessions for over 200 students, covering algorithms, LeetCode problem-solving, and web development fundamentals. I created structured learning paths and starter repositories to reduce onboarding friction and help beginners build confidence in computer science.",
@@ -123,6 +129,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
   {
     title: "Associate Project Director @ Amigos de las Américas",
     window: "AMIGOS",
+    blurb: "ran programs across regions with a $100K+ budget",
     date: "Jan 2025 – Jul 2025",
     description:
       "I managed program operations across multiple regions, overseeing a $100K+ budget and coordinating staff and volunteers. Through structured planning, reporting, and mentorship, I ensured programs were delivered on time and created meaningful community impact.",
@@ -134,6 +141,7 @@ export const projectsData = [
   {
     title: "Speech Noise Suppression — MathWorks × Break Through Tech",
     window: "Speech Denoising",
+    blurb: "deep learning that cleans up noisy speech",
     date: "Fall 2026 · team of 5",
     summary:
       "A deep learning model that removes background noise from speech, for uses like hearing aids and online meetings.",
@@ -188,6 +196,7 @@ I built the audio preprocessing and model-input pipeline, designed and documente
   {
     title: "Repair Triage — SHPE 2026 Hackathon",
     window: "Repair Triage",
+    blurb: "likely causes and parts for a broken unit",
     date: "Oct 2026",
     description: `When a broken unit comes into a repair depot, a technician enters its catalog number, serial and failure description. Our app returns the top three likely causes, the parts to stage, the areas to inspect, and a warning if the same unit has come back for repair before.
 
@@ -232,6 +241,7 @@ The React and FastAPI app has six views: technician triage, a chat assistant bac
   {
     title: "March Madness Predictor — Brandeis Datathon 2026",
     window: "March Madness",
+    blurb: "an ensemble that predicts NCAA tournament games",
     date: "Mar 2026 · team of 2 · 2nd place, graduate students",
     summary:
       "A machine learning ensemble that predicts NCAA tournament games, scored on 17 seasons of history with a 0.188 Brier score. Won 2nd place in the Brandeis Business School among graduate students.",
@@ -265,6 +275,7 @@ The most interesting finding: the strongest predictors weren't what fans expect.
   {
     title: "Meta Glasses Dementia Assistant",
     window: "Meta Glasses",
+    blurb: "helps people with Alzheimer's recognize loved ones",
     date: "Feb 2026",
     summary:
       "An iOS app that helps people with Alzheimer's recognize their loved ones, hands-free, through Ray-Ban Meta smart glasses.",
@@ -284,6 +295,7 @@ Families add profiles with photos, relationships and memory prompts. The app the
   {
     title: "Open Path — JPMorgan Chase Code for Good",
     window: "Open Path",
+    blurb: "makes CLEP credit policies easy to search",
     date: "Nov 2024",
     description:
       "At JPMorgan Chase Code for Good, my team partnered with Modern States Education Alliance to build Open Path, a full-stack platform that centralizes CLEP credit policies across thousands of institutions. I contributed to frontend architecture, the AI-powered chatbot, and database design, enabling students to easily understand how exam scores translate into college credit.",
@@ -296,6 +308,7 @@ Families add profiles with photos, relationships and memory prompts. The app the
   {
     title: "Branda — Campus Resource App",
     window: "Branda",
+    blurb: "all-in-one student app with 10,000+ users",
     date: "Jan 2025 – Present",
     description: `Branda is an all-in-one student app that brings dining, shuttle and event information at Brandeis into one place. I'm its president and a software engineer, and I started on the UX and frontend: redesigning layouts, separating features into reusable components and improving navigation.
 
@@ -310,6 +323,7 @@ I led 6 iOS developers with Agile sprint planning and scaled the app to 10,000+ 
   {
     title: "Gompeidoro Timer — 2nd Place Winner, GoatHacks @ WPI",
     window: "Gompeidoro",
+    blurb: "a pomodoro timer that grows a garden",
     date: "Feb 2025",
     description:
       "Gompeidoro is a gamified Pomodoro timer inspired by WPI’s mascot, designed to help students stay focused through a reward-based system. Built with HTML, CSS, and JavaScript, the app lets users grow a virtual garden as they complete work sessions, blending productivity with playful motivation.",
@@ -324,6 +338,7 @@ I led 6 iOS developers with Agile sprint planning and scaled the app to 10,000+ 
   {
     title: "CashCourse — Best DEI Hack, WHACK",
     window: "CashCourse",
+    blurb: "free money lessons with an AI assistant",
     date: "Mar 2025",
     description:
       "CashCourse is a Streamlit-based financial literacy platform that provides free, customizable learning modules for students. I integrated generative AI to power an interactive assistant that answers questions and guides users through budgeting, credit, and financial planning concepts.",

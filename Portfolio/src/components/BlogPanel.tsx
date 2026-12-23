@@ -3,6 +3,7 @@ import { posts, postDate, type Post } from "../data/posts";
 import LanternPath from "./LanternPath";
 import Markdown from "./Markdown";
 import Related from "./Related";
+import ScenePage from "./ScenePage";
 
 interface PathProps {
   index: number;
@@ -48,12 +49,16 @@ export function BlogWindow(props: PathProps) {
   );
 }
 
-/** Expanded, no post chosen: the path above every post. */
-export function BlogList(props: PathProps) {
+/** Expanded, no post chosen: the lantern hill beside every post. */
+export function BlogList(props: PathProps & { onNext: () => void }) {
   return (
-    <div>
-      <LanternPath posts={posts} {...props} />
-      <ul className="max-w-2xl mx-auto px-4 py-5 space-y-1">
+    <ScenePage
+      title="blog"
+      scene="lanterns"
+      label="A teahouse on a hill at night under strings of red lanterns, drawn in colored characters"
+      next={{ text: "next up: a bit about me →", onClick: props.onNext }}
+    >
+      <ul className="pt-3 space-y-1">
         {posts.map((post, i) => (
           <li key={post.slug}>
             <button
@@ -66,17 +71,20 @@ export function BlogList(props: PathProps) {
             >
               <i data-lit={props.read.includes(post.slug)} aria-hidden />
               <span className="min-w-0">
-                <span className="pixel block text-lg leading-tight">{post.title}</span>
-                <span className="block mt-1 text-xs text-[var(--muted)]">
+                <span className="pixel block text-xl leading-tight">{post.title}</span>
+                <span className="block mt-1 text-xs text-[var(--warm)]">
                   {meta(post)}
                   {props.read.includes(post.slug) && " · read"}
+                </span>
+                <span className="block mt-1 text-sm leading-relaxed text-[var(--muted)]">
+                  {post.summary}
                 </span>
               </span>
             </button>
           </li>
         ))}
       </ul>
-    </div>
+    </ScenePage>
   );
 }
 

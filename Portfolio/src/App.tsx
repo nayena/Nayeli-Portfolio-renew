@@ -12,6 +12,7 @@ import { BlogWindow, BlogList, BlogPost } from "./components/BlogPanel";
 import { posts } from "./data/posts";
 import { resolve, routeOf, type Target } from "./data/routes";
 import Related from "./components/Related";
+import ScenePage from "./components/ScenePage";
 import { useChat } from "./hooks/useChat";
 
 type WindowId = "me" | "experience" | "projects" | "blog" | "music" | "leetcode" | "timer" | "cli";
@@ -66,6 +67,14 @@ const galleryGrid = (count: number, columns: 2 | 3) =>
   count === 1
     ? "max-w-md mx-auto"
     : `grid gap-2 ${count === 2 || columns === 2 ? "grid-cols-2" : "grid-cols-3"}`;
+
+/** After an arrow key, bring the newly selected row of an index page into view. */
+const revealActive = () =>
+  requestAnimationFrame(() =>
+    document
+      .querySelector('.scene-page [data-active="true"]')
+      ?.scrollIntoView({ block: "nearest" })
+  );
 
 /** Keys typed into a text field belong to that field, not the window manager. */
 function isTypingTarget(e: KeyboardEvent) {
@@ -349,7 +358,7 @@ const App = () => {
           }
           return;
         }
-        if (e.key === " " && !onControl) {
+        if (e.key === " " && !onControl && !expandWindow) {
           e.preventDefault();
           setHops((h) => h + 1);
           return;
@@ -365,6 +374,7 @@ const App = () => {
         if (step && next >= 0 && next < n) {
           e.preventDefault();
           setBlogIndex(next);
+          if (expandWindow) revealActive();
           return;
         }
         if (expandWindow || e.key === "ArrowUp" || e.key === "ArrowDown") return;
@@ -447,6 +457,7 @@ const App = () => {
         e.preventDefault();
         const step = e.key === "ArrowDown" ? 1 : -1;
         list.setIndex((list.index + step + n) % n);
+        revealActive();
       } else if (e.key === "Enter") {
         e.preventDefault();
         list.open(list.index);
@@ -709,12 +720,12 @@ const App = () => {
     </div>
   );
 
-  const renderList = (kind: "experience" | "projects", expanded = false) => {
+  const renderList = (kind: "experience" | "projects") => {
     const data: readonly Entry[] = kind === "experience" ? experiencesData : projectsData;
     const active = kind === "experience" ? experienceIndex : projectIndex;
     const open = kind === "experience" ? openExperience : openProject;
     return (
-      <ul className={`px-4 py-3 space-y-2.5 lg:space-y-2 ${expanded ? "max-w-2xl mx-auto" : ""}`}>
+      <ul className="px-4 py-3 space-y-2.5 lg:space-y-2">
         {data.map((item, index) => (
           <li key={item.title}>
             <button
@@ -735,15 +746,75 @@ const App = () => {
                   ❮
                 </span>
               )}
-              {expanded && (
-                <span className="block text-xs font-normal text-[var(--muted)] mt-0.5">
-                  {item.date}
-                </span>
-              )}
             </button>
           </li>
         ))}
+        <li className="pt-1">
+          <button
+            type="button"
+            className="chip px-2 py-0.5 text-xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              openWindow(kind);
+            }}
+          >
+            see them all
+          </button>
+        </li>
       </ul>
+    );
+  };
+
+  /** The full page behind each list: a scene beside every entry. */
+  const renderIndex = (kind: "experience" | "projects") => {
+    const isExperience = kind === "experience";
+    const data: readonly Entry[] = isExperience ? experiencesData : projectsData;
+    const active = isExperience ? experienceIndex : projectIndex;
+    const open = isExperience ? openExperience : openProject;
+    return (
+      <ScenePage
+        title={kind}
+        scene={isExperience ? "harbor" : "desk"}
+        label={
+          isExperience
+            ? "The Boston skyline at sunset, with a sailboat on the river, drawn in colored characters"
+            : "A desk at night with code on a monitor, a cup of boba and a small mochi, drawn in colored characters"
+        }
+        next={
+          isExperience
+            ? { text: "next up: some of my projects →", onClick: () => goTo("projects") }
+            : { text: "next up: my blog →", onClick: () => goTo("blog") }
+        }
+      >
+        <ul>
+          {data.map((item, index) => {
+            // "role @ place" for jobs, "name — context" for projects
+            const [first, rest = ""] = item.title.split(isExperience ? / @ (.*)/ : / — (.*)/);
+            return (
+              <li key={item.title}>
+                <button
+                  type="button"
+                  className="entry-row"
+                  data-active={index === active}
+                  onMouseEnter={() =>
+                    isExperience ? setExperienceIndex(index) : setProjectIndex(index)
+                  }
+                  onClick={() => open(index)}
+                >
+                  <span className="entry-date">{item.date.split(" · ")[0]}</span>
+                  <span className="min-w-0">
+                    <span className="entry-name">{isExperience ? rest : first}</span>
+                    {(isExperience || rest) && (
+                      <span className="entry-role">{isExperience ? first : rest}</span>
+                    )}
+                    <span className="entry-blurb">{item.blurb}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </ScenePage>
     );
   };
 
@@ -1334,7 +1405,7 @@ const App = () => {
               >
                 {(expandWindow === "experience" ? selectExperience : selectProject)
                   ? renderDetail(expandWindow)
-                  : renderList(expandWindow, true)}
+                  : renderIndex(expandWindow)}
               </Window>
             )}
 
@@ -1358,7 +1429,7 @@ const App = () => {
                     onGo={goTo}
                   />
                 ) : (
-                  <BlogList {...pathProps} />
+                  <BlogList {...pathProps} onNext={() => goTo("me")} />
                 )}
               </Window>
             )}
