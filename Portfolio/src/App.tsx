@@ -778,7 +778,7 @@ const App = () => {
               {entry.clients.map((client) => (
                 <li key={client.name} className="py-5">
                   <h4 className="pixel text-xl leading-tight">{client.name}</h4>
-                  <p className="mt-1 text-xs text-[var(--muted)]">{client.role}</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">{client.date ? `${client.role} · ${client.date}` : client.role}</p>
                   <p className="mt-2 text-sm lg:text-[0.95rem] leading-relaxed">
                     {client.description}
                   </p>

@@ -9,6 +9,7 @@ export interface Photo {
 export interface ClientProject {
   name: string;
   role: string;
+  date?: string;
   description: string;
   url: string;
   photos: Photo[];

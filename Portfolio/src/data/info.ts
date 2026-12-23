@@ -48,7 +48,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
   {
     title: "Founder, President & CTO @ ColorStack at Brandeis",
     window: "ColorStack",
-    date: "Present",
+    date: "Jan 2025 – Present",
     description:
       "I founded ColorStack at Brandeis and lead it as President and CTO. It started as Branda, and we are now rebranding it as ColorStack. ColorStack is a national community that supports Black and Latinx students in computer science, and our chapter brings that community to Brandeis.",
     image: "/colorstack.svg",
@@ -82,6 +82,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
       {
         name: "The Conspectus",
         role: "Software Engineer",
+        date: "Aug 2025 – Jan 2026",
         description:
           "An intelligence platform that helps teams understand how influential people are likely to act. It gathers news, filings and transcripts, breaks them into cited claims, and maps the relationships between people and institutions. It's built for work like financial services, strategy, journalism and prediction markets.",
         url: "https://www.theconspectus.com/",
@@ -274,7 +275,7 @@ The most interesting finding: the strongest predictors weren't what fans expect.
   {
     title: "Branda — Campus Resource App",
     window: "Branda",
-    date: "Jan – Sep 2025",
+    date: "Jan 2025 – Present",
     description:
       "Branda is a student-built mobile app that centralizes campus resources for thousands of students. I worked on the UX and frontend, redesigning layouts, separating features into reusable components, and improving navigation so users could quickly access dining, shuttle, and event information.",
     image: "/branda.jpg",
