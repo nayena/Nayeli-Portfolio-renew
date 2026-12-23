@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { NowPlayingData, TopTracksData, LeetCodeData } from "./types/index";
+import type { NowPlayingData, TopTracksData, LeetCodeData, Photo } from "./types/index";
 import { experiencesData, projectsData, asciiList, videos } from "./data/info";
 import { Taskbar } from "./components/Taskbar";
 import { Play, Pause, RotateCcw, Pencil, X, ArrowUpRight } from "lucide-react";
@@ -8,11 +8,14 @@ import Terminal from "./components/Terminal";
 import MusicPanel from "./components/MusicPanel";
 import LeetCodePanel from "./components/LeetCodePanel";
 import AsciiSky from "./components/AsciiSky";
+import { BlogWindow, BlogList, BlogPost } from "./components/BlogPanel";
+import { posts } from "./data/posts";
+import { resolve, routeOf, type Target } from "./data/routes";
+import Related from "./components/Related";
 import { useChat } from "./hooks/useChat";
 
-type WindowId = "me" | "experience" | "projects" | "music" | "leetcode" | "timer" | "cli";
+type WindowId = "me" | "experience" | "projects" | "blog" | "music" | "leetcode" | "timer" | "cli";
 type Entry = (typeof experiencesData)[number] | (typeof projectsData)[number];
-type Photo = { src: string; thumb: string; alt: string; caption: string };
 
 const CUSTOM_TIMES = [5, 15, 30, 45, 60];
 
@@ -28,6 +31,20 @@ async function getJson<T>(url: string): Promise<T | null> {
 
 /** Placeholder links ("#") stay out of the UI until they point somewhere. */
 const linksOf = (entry: Entry) => entry.links.filter((l) => l.url && l.url !== "#");
+
+/** The page named in the URL hash, or null for the home grid. */
+const targetFromHash = () => resolve(decodeURIComponent(window.location.hash.slice(1)));
+const START = targetFromHash();
+const startAt = (section: string) => (START?.section === section ? START.index : -1);
+
+function loadReadPosts(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem("readPosts") ?? "[]");
+    return Array.isArray(saved) ? saved.filter((s) => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Keys typed into a text field belong to that field, not the window manager. */
 function isTypingTarget(e: KeyboardEvent) {
@@ -47,20 +64,27 @@ const App = () => {
     () => asciiList[Math.floor(Math.random() * asciiList.length)]
   );
 
-  const [expandWindow, setExpandWindow] = useState<WindowId | "">("");
-  const [selectedWindow, setSelectedWindow] = useState<WindowId>("me");
+  const [expandWindow, setExpandWindow] = useState<WindowId | "">(START?.section ?? "");
+  const [selectedWindow, setSelectedWindow] = useState<WindowId>(START?.section ?? "me");
 
   // undefined = still loading, null = request failed
   const [nowPlaying, setNowPlaying] = useState<NowPlayingData | null>(null);
   const [topTracks, setTopTracks] = useState<TopTracksData | null | undefined>(undefined);
   const [leetCode, setLeetCode] = useState<LeetCodeData | null | undefined>(undefined);
 
-  const [experienceIndex, setExperienceIndex] = useState(0);
-  const [projectIndex, setProjectIndex] = useState(0);
-  const [selectProject, setSelectProject] = useState("");
-  const [selectExperience, setSelectExperience] = useState("");
+  const [experienceIndex, setExperienceIndex] = useState(Math.max(0, startAt("experience")));
+  const [projectIndex, setProjectIndex] = useState(Math.max(0, startAt("projects")));
+  const [selectProject, setSelectProject] = useState(projectsData[startAt("projects")]?.title ?? "");
+  const [selectExperience, setSelectExperience] = useState(
+    experiencesData[startAt("experience")]?.title ?? ""
+  );
   const [selectedLinkIndex, setSelectedLinkIndex] = useState(0);
   const [selectedExperienceLinkIndex, setSelectedExperienceLinkIndex] = useState(0);
+
+  const [blogIndex, setBlogIndex] = useState(Math.max(0, startAt("blog")));
+  const [openSlug, setOpenSlug] = useState(posts[startAt("blog")]?.slug ?? "");
+  const [readPosts, setReadPosts] = useState(loadReadPosts);
+  const [hops, setHops] = useState(0);
 
   const chat = useChat();
   const meWindowRef = useRef<HTMLDivElement>(null);
@@ -89,6 +113,7 @@ const App = () => {
     setExpandWindow("");
     setSelectProject("");
     setSelectExperience("");
+    setOpenSlug("");
   }, []);
 
   const openWindow = (id: WindowId) => {
@@ -109,6 +134,86 @@ const App = () => {
     setSelectProject(projectsData[index].title);
     setExpandWindow("projects");
   };
+
+  const openPost = (index: number) => {
+    setSelectedWindow("blog");
+    setBlogIndex(index);
+    setOpenSlug(posts[index].slug);
+    setExpandWindow("blog");
+  };
+
+  /** Every link between pages goes through here. */
+  const go = useCallback(
+    (target: Target | null) => {
+      setIsResumeOpen(false);
+      setIsMediaPlayerOpen(false);
+      setLightbox(null);
+      closeExpanded();
+      if (!target) return;
+      const { section, index } = target;
+      setSelectedWindow(section);
+      setExpandWindow(section);
+      if (index < 0) return;
+      if (section === "projects") {
+        setProjectIndex(index);
+        setSelectProject(projectsData[index].title);
+      } else if (section === "experience") {
+        setExperienceIndex(index);
+        setSelectExperience(experiencesData[index].title);
+      } else if (section === "blog") {
+        setBlogIndex(index);
+        setOpenSlug(posts[index].slug);
+      }
+    },
+    [closeExpanded]
+  );
+  const goTo = (route: string) => go(resolve(route));
+
+  const askAbout = (topic: string) => {
+    goTo("chat");
+    chat.setDraft(`tell me more about ${topic}`);
+  };
+
+  // what's open is always in the URL, so pages can be shared and Back works
+  const route = !expandWindow
+    ? ""
+    : routeOf(
+        expandWindow,
+        expandWindow === "projects"
+          ? projectsData.findIndex((p) => p.title === selectProject)
+          : expandWindow === "experience"
+          ? experiencesData.findIndex((x) => x.title === selectExperience)
+          : expandWindow === "blog"
+          ? posts.findIndex((p) => p.slug === openSlug)
+          : -1
+      );
+
+  useEffect(() => {
+    if (route === window.location.hash.slice(1)) return;
+    const { pathname, search } = window.location;
+    window.history.pushState(null, "", route ? `#${route}` : pathname + search);
+  }, [route]);
+
+  useEffect(() => {
+    const onPop = () => go(targetFromHash());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [go]);
+
+  // reading a post lights its lantern for good
+  useEffect(() => {
+    const post = posts.find((p) => p.slug === openSlug);
+    if (!post || post.soon) return;
+    setReadPosts((prev) => (prev.includes(openSlug) ? prev : [...prev, openSlug]));
+  }, [openSlug]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("readPosts", JSON.stringify(readPosts));
+    } catch {
+      /* private mode */
+    }
+  }, [readPosts]);
 
   // ---------- data ----------
   useEffect(() => {
@@ -156,15 +261,26 @@ const App = () => {
       setIsResumeOpen(false);
       setIsMediaPlayerOpen(true);
     };
+    const openBlog = () => go({ section: "blog", index: -1 });
+    window.addEventListener("openBlog", openBlog);
     window.addEventListener("openTimer", openTimer);
     window.addEventListener("openResume", openResume);
     window.addEventListener("openMedia", openMedia);
     return () => {
+      window.removeEventListener("openBlog", openBlog);
       window.removeEventListener("openTimer", openTimer);
       window.removeEventListener("openResume", openResume);
       window.removeEventListener("openMedia", openMedia);
     };
-  }, []);
+  }, [go]);
+
+  // the desktop grid can be taller than the screen: follow the selection
+  useEffect(() => {
+    if (expandWindow || !window.matchMedia("(min-width: 1024px)").matches) return;
+    document
+      .querySelector('main > .win[data-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selectedWindow, expandWindow]);
 
   // reset link focus to the "back" row whenever a detail view opens
   useEffect(() => {
@@ -182,8 +298,8 @@ const App = () => {
     if (overlayOpen) return;
 
     const order: WindowId[] = isTimerOpen
-      ? ["me", "experience", "projects", "music", "timer", "cli"]
-      : ["me", "experience", "projects", "music", "leetcode", "cli"];
+      ? ["me", "experience", "projects", "blog", "music", "timer", "cli"]
+      : ["me", "experience", "projects", "blog", "music", "leetcode", "cli"];
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && expandWindow) {
@@ -192,6 +308,46 @@ const App = () => {
         return;
       }
       if (isTypingTarget(e)) return;
+      // Enter on a focused button or link belongs to that control
+      if (
+        expandWindow &&
+        e.key === "Enter" &&
+        (e.target as HTMLElement | null)?.closest?.("button, a")
+      )
+        return;
+
+      if (selectedWindow === "blog" && posts.length) {
+        const n = posts.length;
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key] ?? 0;
+        const onControl = (e.target as HTMLElement | null)?.closest?.("button, a");
+        if (openSlug) {
+          // ↑ ↓ keep scrolling the post
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            openPost((blogIndex + step + n) % n);
+          }
+          return;
+        }
+        if (e.key === " " && !onControl) {
+          e.preventDefault();
+          setHops((h) => h + 1);
+          return;
+        }
+        if (e.key === "Enter") {
+          if (onControl) return; // the focused button handles it
+          e.preventDefault();
+          openPost(blogIndex);
+          return;
+        }
+        // walk the path; stepping off either end moves to the next window
+        const next = blogIndex + step;
+        if (step && next >= 0 && next < n) {
+          e.preventDefault();
+          setBlogIndex(next);
+          return;
+        }
+        if (expandWindow || e.key === "ArrowUp" || e.key === "ArrowDown") return;
+      }
 
       // move between windows
       if (!expandWindow && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
@@ -476,10 +632,34 @@ const App = () => {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
+  const pathProps = {
+    index: blogIndex,
+    read: readPosts,
+    theme,
+    hops,
+    onSelect: setBlogIndex,
+    onOpen: openPost,
+    onHop: () => setHops((h) => h + 1),
+  };
   // ---------- pieces ----------
   const hidden = !!expandWindow;
   const expandedClass =
     "w-full h-full max-h-[calc(100dvh-6.5rem)] lg:max-h-none overflow-y-auto overscroll-contain";
+
+  const details = (
+    <dl className="text-xs lg:text-sm grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pl-1">
+      <dt className="text-[var(--faint)]">role</dt>
+      <dd>Full-Stack</dd>
+      <dt className="text-[var(--faint)]">study</dt>
+      <dd>CS @ Brandeis</dd>
+      <dt className="text-[var(--faint)]">grad</dt>
+      <dd>May 2028</dd>
+      <dt className="text-[var(--faint)]">home</dt>
+      <dd>Waltham, MA</dd>
+      <dt className="text-[var(--faint)]">time</dt>
+      <dd className="tabular-nums">{time.toLocaleTimeString()}</dd>
+    </dl>
+  );
 
   const identity = (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 sm:gap-6 px-4 py-4">
@@ -488,7 +668,7 @@ const App = () => {
         alt="Heidy (Nayeli) Naranjo"
         width={400}
         height={400}
-        className="fade-img w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32 rounded-xl object-cover border border-[var(--line)] shadow-sm"
+        className="fade-img w-28 h-28 sm:w-36 sm:h-36 lg:w-44 lg:h-44 rounded-xl object-cover border border-[var(--line)] shadow-sm"
       />
       <div className="min-w-0 space-y-0.5">
         <p className="font-bold text-[var(--ink)] text-sm sm:text-base lg:text-xl leading-tight">
@@ -503,18 +683,7 @@ const App = () => {
         >
           heidynayeli8@gmail.com
         </a>
-        <dl className="text-xs lg:text-sm grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pl-1">
-          <dt className="text-[var(--faint)]">role</dt>
-          <dd>Full-Stack</dd>
-          <dt className="text-[var(--faint)]">study</dt>
-          <dd>CS @ Brandeis</dd>
-          <dt className="text-[var(--faint)]">grad</dt>
-          <dd>May 2028</dd>
-          <dt className="text-[var(--faint)]">home</dt>
-          <dd>Waltham, MA</dd>
-          <dt className="text-[var(--faint)]">time</dt>
-          <dd className="tabular-nums">{time.toLocaleTimeString()}</dd>
-        </dl>
+        {details}
       </div>
     </div>
   );
@@ -596,6 +765,61 @@ const App = () => {
           ))}
         </div>
 
+        {"clients" in entry && entry.clients?.length ? (
+          <section className="mt-8">
+            <h3 className="text-xs text-[var(--muted)]">projects i worked on</h3>
+            <ul className="mt-2 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {entry.clients.map((client) => (
+                <li key={client.name} className="py-5">
+                  <h4 className="pixel text-xl leading-tight">{client.name}</h4>
+                  <p className="mt-1 text-xs text-[var(--muted)]">{client.role}</p>
+                  <p className="mt-2 text-sm lg:text-[0.95rem] leading-relaxed">
+                    {client.description}
+                  </p>
+                  {client.photos.length > 0 && (
+                    <ul className="mt-3 grid grid-cols-3 gap-2">
+                      {client.photos.map((photo, index) => (
+                        <li key={photo.src}>
+                          <button
+                            type="button"
+                            aria-label={`View photo: ${photo.caption}`}
+                            className="group block w-full overflow-hidden rounded-md border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors"
+                            onClick={() =>
+                              setLightbox({ photos: client.photos, index, noun: "photo" })
+                            }
+                          >
+                            <img
+                              src={photo.thumb}
+                              alt={photo.alt}
+                              loading="lazy"
+                              className="fade-img w-full aspect-[4/3] object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {client.stack.length > 0 && (
+                    <p className="mt-3 text-sm">
+                      <span className="text-[var(--muted)]">tech stack:</span>{" "}
+                      {client.stack.join(", ")}
+                    </p>
+                  )}
+                  <a
+                    href={client.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="chip mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-sm"
+                  >
+                    visit {client.name}
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {"gallery" in entry && entry.gallery?.length ? (
           <div className="mt-6">
             <h3 className="text-xs text-[var(--muted)]">{slides ? "slides" : "photos"}</h3>
@@ -661,6 +885,8 @@ const App = () => {
               </a>
             ))}
         </div>
+
+        <Related route={routeOf(kind, i)} onGo={goTo} onAsk={() => askAbout(entry.window)} />
 
         <div className="mt-8 flex items-center justify-between gap-4 text-sm border-t border-[var(--line)] pt-4">
           <button
@@ -791,7 +1017,7 @@ const App = () => {
             index={5}
             selected={selectedWindow === "leetcode"}
             hidden={hidden}
-            className="col-span-2 lg:col-span-1 order-7 row-start-6 lg:row-start-2"
+            className="col-span-2 lg:col-span-1 order-7 row-start-7 lg:row-start-2"
             onSelect={() => setSelectedWindow("leetcode")}
             onExpand={() => openWindow("leetcode")}
           >
@@ -811,7 +1037,7 @@ const App = () => {
           onMinimize={closeExpanded}
           onExpand={() => openWindow("cli")}
         >
-          <Terminal chat={chat} focused={selectedWindow === "cli" && !expandWindow && !overlayOpen} />
+          <Terminal chat={chat} onGo={goTo} focused={selectedWindow === "cli" && !expandWindow && !overlayOpen} />
         </Window>
 
         {/* experience */}
@@ -838,6 +1064,21 @@ const App = () => {
           onExpand={() => openWindow("projects")}
         >
           {renderList("projects")}
+        </Window>
+
+        {/* blog */}
+        <Window
+          title="blog - zsh"
+          index={6}
+          selected={selectedWindow === "blog"}
+          hidden={hidden}
+          className={`col-span-2 lg:col-span-4 order-8 row-start-4 lg:row-start-3 overflow-hidden ${
+            hidden ? "lg:hidden" : ""
+          }`}
+          onSelect={() => setSelectedWindow("blog")}
+          onExpand={() => openWindow("blog")}
+        >
+          <BlogWindow {...pathProps} paused={hidden} />
         </Window>
 
         {/* timer */}
@@ -881,78 +1122,122 @@ const App = () => {
                 onClose={closeExpanded}
                 onMinimize={closeExpanded}
               >
-                <div className="max-w-2xl mx-auto">{identity}</div>
-                <p
-                  aria-hidden
-                  className="ascii-reveal mx-auto mt-2 text-[3.2px] sm:text-[4px] leading-[1.15] whitespace-pre text-center text-[var(--ink)] opacity-90 select-none"
-                >
-                  {selectedAscii}
-                </p>
-                <div className="flex flex-col gap-4 max-w-2xl mx-auto mt-2 mb-10 px-4 text-sm lg:text-[0.95rem] leading-relaxed">
-                  <p>hello! welcome to my portfolio, i hope you like it.</p>
-                  <p>
-                    i didn’t grow up coding. i got my first computer at sixteen, and my interest
-                    in computer science really took off during the IB program, when i started
-                    noticing how fast AI tools were evolving. curiosity pushed me to take computer
-                    science seriously, even before fully knowing what that meant.
-                  </p>
-                  <p>
-                    once i got to brandeis, i fell in love with building things that actually help
-                    people. from working on student-facing apps like branda, to building full-stack
-                    platforms at hackathons and consulting projects through tamid, coding became
-                    both a creative outlet and a way to make impact.
-                  </p>
-                  <p>
-                    i’m currently a computer science and business student at brandeis university,
-                    maintaining a 4.0 gpa. i’ve worked as a software developer and consulting leader
-                    in{" "}
+                <div className="max-w-5xl mx-auto px-4 lg:px-8 py-6 lg:py-10 grid gap-8 lg:gap-12 lg:grid-cols-[18rem_minmax(0,1fr)] items-start">
+                  <aside className="lg:sticky lg:top-16">
+                    <img
+                      src="/heidy.jpg"
+                      alt="Heidy (Nayeli) Naranjo"
+                      width={400}
+                      height={400}
+                      className="fade-img w-full max-w-xs lg:max-w-none mx-auto aspect-square rounded-xl object-cover border border-[var(--line)]"
+                    />
+                    <h2 className="mt-4 text-xl font-bold leading-tight">Heidy (Nayeli) Naranjo</h2>
                     <a
-                      href="https://tamidgroup.org/"
-                      className="text-link"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href="mailto:heidynayeli8@gmail.com"
+                      className="block mt-1 mb-3 text-sm hover:text-[var(--accent)] transition-colors"
                     >
-                      TAMID
+                      heidynayeli8@gmail.com
                     </a>
-                    , led technical workshops for 200+ students through{" "}
-                    <a
-                      href="https://www.instagram.com/gwc_brandeis/"
-                      className="text-link"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    {details}
+                  </aside>
+                  <div className="flex flex-col gap-4 text-sm lg:text-[0.95rem] leading-relaxed">
+                    <p>hello! welcome to my portfolio, i hope you like it.</p>
+                    <p>
+                      i didn’t grow up coding. i got my first computer at sixteen, and my interest
+                      in computer science really took off during the IB program, when i started
+                      noticing how fast AI tools were evolving. curiosity pushed me to take computer
+                      science seriously, even before fully knowing what that meant.
+                    </p>
+                    <p>
+                      once i got to brandeis, i fell in love with building things that actually help
+                      people. from working on student-facing apps like{" "}
+                      <button type="button" className="text-link" onClick={() => goTo("projects/branda")}>
+                        branda
+                      </button>
+                      , to building full-stack platforms at{" "}
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => goTo("projects/repair-triage")}
+                      >
+                        hackathons
+                      </button>{" "}
+                      and consulting projects through tamid, coding became
+                      both a creative outlet and a way to make impact.
+                    </p>
+                    <p>
+                      i’m currently a computer science and business student at brandeis university,
+                      maintaining a 4.0 gpa. i’ve worked as a software developer and consulting leader
+                      in{" "}
+                      <a
+                        href="https://tamidgroup.org/"
+                        className="text-link"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        TAMID
+                      </a>
+                      , led technical workshops for 200+ students through{" "}
+                      <a
+                        href="https://www.instagram.com/gwc_brandeis/"
+                        className="text-link"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Girls Who Code
+                      </a>
+                      , and explored ai and machine learning through programs like ai4all and
+                      applied projects.
+                    </p>
+                    <p>
+                      around campus, i’m the founder and president of colorstack at brandeis. i also
+                      work at the IT help desk, serve as an ISSO ambassador, and train jiu-jitsu.
+                    </p>
+                    <p>
+                      outside of school, i love traveling and trying yummy food around boston. i also
+                      enjoy teaching, mentoring, working out, listening to music, and building ideas
+                      late at night just to see if they work.
+                    </p>
+                    <p>
+                      right now, i’m focused on sharpening my software engineering skills, learning
+                      more about ai systems, and looking for summer 2027 internships where i can keep
+                      building useful, thoughtful technology.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        className="chip px-2.5 py-1"
+                        onClick={() => setIsResumeOpen(true)}
+                      >
+                        view resume
+                      </button>
+                      <a className="chip px-2.5 py-1" href="mailto:heidynayeli8@gmail.com">
+                        email me
+                      </a>
+                      {["projects", "experience", "blog"].map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          className="chip px-2.5 py-1"
+                          onClick={() => goTo(r)}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="row-link w-auto ml-auto text-[var(--muted)]"
+                        onClick={closeExpanded}
+                      >
+                        <span className="label">back to main page</span>
+                      </button>
+                    </div>
+                    <p
+                      aria-hidden
+                      className="ascii-reveal mx-auto mt-6 text-[3.2px] sm:text-[4px] leading-[1.15] whitespace-pre text-center text-[var(--ink)] opacity-90 select-none"
                     >
-                      Girls Who Code
-                    </a>
-                    , and explored ai and machine learning through programs like ai4all and
-                    applied projects.
-                  </p>
-                  <p>
-                    outside of school, i enjoy teaching, mentoring, working out, listening to
-                    music, and building ideas late at night just to see if they work.
-                  </p>
-                  <p>
-                    right now, i’m focused on sharpening my software engineering skills, learning
-                    more about ai systems, and looking for summer 2027 internships where i can keep
-                    building useful, thoughtful technology.
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <button
-                      type="button"
-                      className="chip px-2.5 py-1"
-                      onClick={() => setIsResumeOpen(true)}
-                    >
-                      view resume
-                    </button>
-                    <a className="chip px-2.5 py-1" href="mailto:heidynayeli8@gmail.com">
-                      email me
-                    </a>
-                    <button
-                      type="button"
-                      className="row-link w-auto ml-auto text-[var(--muted)]"
-                      onClick={closeExpanded}
-                    >
-                      <span className="label">back to main page</span>
-                    </button>
+                      {selectedAscii}
+                    </p>
                   </div>
                 </div>
               </Window>
@@ -960,6 +1245,7 @@ const App = () => {
 
             {(expandWindow === "experience" || expandWindow === "projects") && (
               <Window
+                key={selectExperience || selectProject || expandWindow}
                 title={
                   (expandWindow === "experience"
                     ? experiencesData.find((x) => x.title === selectExperience)?.window
@@ -980,6 +1266,31 @@ const App = () => {
               </Window>
             )}
 
+            {expandWindow === "blog" && (
+              <Window
+                key={openSlug || "blog"}
+                title="blog - zsh"
+                expanded
+                solid
+                stickyBar
+                selected
+                className={expandedClass}
+                onClose={closeExpanded}
+                onMinimize={closeExpanded}
+              >
+                {openSlug ? (
+                  <BlogPost
+                    index={blogIndex}
+                    onOpen={openPost}
+                    onBack={() => setOpenSlug("")}
+                    onGo={goTo}
+                  />
+                ) : (
+                  <BlogList {...pathProps} />
+                )}
+              </Window>
+            )}
+
             {expandWindow === "music" && (
               <Window
                 title="music - zsh"
@@ -993,6 +1304,9 @@ const App = () => {
                 onMinimize={closeExpanded}
               >
                 <MusicPanel nowPlaying={nowPlaying} topTracks={topTracks} expanded />
+                <div className="max-w-2xl mx-auto px-4">
+                  <Related route="music" onGo={goTo} />
+                </div>
               </Window>
             )}
 
@@ -1009,6 +1323,9 @@ const App = () => {
                 onMinimize={closeExpanded}
               >
                 <LeetCodePanel data={leetCode} isDark={isDark} expanded />
+                <div className="max-w-2xl mx-auto px-4">
+                  <Related route="leetcode" onGo={goTo} />
+                </div>
               </Window>
             )}
 
@@ -1023,7 +1340,7 @@ const App = () => {
                 onClose={closeExpanded}
                 onMinimize={closeExpanded}
               >
-                <Terminal chat={chat} focused={!overlayOpen} expanded />
+                <Terminal chat={chat} onGo={goTo} focused={!overlayOpen} expanded />
               </Window>
             )}
 

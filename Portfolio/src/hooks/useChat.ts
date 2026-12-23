@@ -19,6 +19,8 @@ export const COMMANDS = [
 
 const HELP_TEXT = `available commands:
 ${COMMANDS.map((c) => `  - ${c}`).join("\n")}
+  - blog
+  - open <page>, like "open march madness"
   - clear
 
 or just ask me anything.`;

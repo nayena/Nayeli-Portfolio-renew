@@ -1,11 +1,14 @@
 import { useEffect, useRef } from "react";
 import AnimatedEllipsis from "./AnimatedEllipsis";
 import { COMMANDS, type Chat } from "../hooks/useChat";
+import { labelOf, routeFromCommand, routesIn } from "../data/routes";
 
 interface TerminalProps {
   chat: Chat;
   /** When true, the input takes keyboard focus. */
   focused: boolean;
+  /** Opens another section of the site. */
+  onGo: (route: string) => void;
   expanded?: boolean;
 }
 
@@ -13,7 +16,7 @@ const QUICK = COMMANDS.filter((c) =>
   ["about", "projects", "experience", "skills", "contact"].includes(c)
 );
 
-export default function Terminal({ chat, focused, expanded = false }: TerminalProps) {
+export default function Terminal({ chat, focused, onGo, expanded = false }: TerminalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { lines, draft, setDraft, pending, busy, send, recall, skip } = chat;
@@ -29,6 +32,17 @@ export default function Terminal({ chat, focused, expanded = false }: TerminalPr
   }, [lines, pending]);
 
   const last = lines[lines.length - 1];
+  const asked = [...lines].reverse().find((l) => l.role === "user");
+  const doors =
+    !busy && asked && last && last !== asked ? routesIn(asked.content, last.content) : [];
+
+  /** Commands like "open branda" move around the site; the rest goes to chat. */
+  const submit = (text: string) => {
+    const route = routeFromCommand(text);
+    if (!route) return send(text);
+    setDraft("");
+    onGo(route);
+  };
 
   return (
     <div
@@ -65,6 +79,16 @@ export default function Terminal({ chat, focused, expanded = false }: TerminalPr
                 {c}
               </button>
             ))}
+            <button
+              type="button"
+              className="chip px-2 py-0.5 text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                onGo("blog");
+              }}
+            >
+              blog
+            </button>
           </div>
         </div>
       )}
@@ -96,6 +120,23 @@ export default function Terminal({ chat, focused, expanded = false }: TerminalPr
             <AnimatedEllipsis />
           </p>
         )}
+        {doors.length > 0 && (
+          <div className="msg-in flex flex-wrap gap-1.5 pt-1">
+            {doors.map((route) => (
+              <button
+                key={route}
+                type="button"
+                className="chip px-2 py-0.5 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onGo(route);
+                }}
+              >
+                open {labelOf(route)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <label className="flex items-center gap-2 pt-2 pb-1">
@@ -115,7 +156,7 @@ export default function Terminal({ chat, focused, expanded = false }: TerminalPr
             if (e.key === "Enter") {
               e.preventDefault();
               if (busy) skip();
-              else send(draft);
+              else submit(draft);
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               recall(-1);

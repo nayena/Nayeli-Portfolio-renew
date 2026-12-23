@@ -1,11 +1,13 @@
 @import "tailwindcss";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/pixelify-sans";
 
 /* ---------- tokens ---------- */
 :root {
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --mono: "JetBrains Mono Variable", "OCR A Std", ui-monospace, SFMono-Regular,
     Menlo, monospace;
+  --pixel: "Pixelify Sans Variable", var(--mono);
 }
 
 .theme-dark {
@@ -100,6 +102,11 @@ button {
   animation-delay: calc(var(--i, 0) * 70ms + 80ms);
 }
 
+/* keep a selected window clear of the dock when it scrolls into view */
+.win {
+  scroll-margin: 1rem 0 5.5rem;
+}
+
 .win[data-selected="true"] {
   border-color: var(--line-strong);
 }
@@ -118,8 +125,8 @@ button {
   border-radius: 0.7rem 0.7rem 0 0;
   background: var(--bar);
   color: var(--bar-ink);
-  font-size: 0.8125rem;
-  letter-spacing: 0.01em;
+  font-size: 0.9375rem;
+  letter-spacing: 0.02em;
   transition: background-color 0.3s ease;
   user-select: none;
 }
@@ -130,6 +137,8 @@ button {
 }
 
 .win-bar .title {
+  font-family: var(--pixel);
+  font-variant-ligatures: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -152,7 +161,8 @@ button {
   height: 0.7rem;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 2px;
+  box-shadow: inset -2px -2px 0 rgb(0 0 0 / 0.18), inset 2px 2px 0 rgb(255 255 255 / 0.28);
   color: rgb(0 0 0 / 0.65);
   font-size: 0.55rem;
   line-height: 1;
@@ -246,8 +256,15 @@ button {
   border-radius: 0.375rem;
   background: var(--chip);
   color: var(--ink);
+  box-shadow: 0 2px 0 var(--line);
   transition: background-color 0.2s ease, border-color 0.2s ease,
-    color 0.2s ease;
+    color 0.2s ease, transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+/* chips press down like a game button */
+.chip:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--line);
 }
 
 .chip:hover,
@@ -266,6 +283,143 @@ button {
 
 .text-link:hover {
   color: var(--accent-strong);
+}
+
+/* ---------- blog ---------- */
+.pixel {
+  font-family: var(--pixel);
+  font-weight: 500;
+  font-variant-ligatures: none; /* its "fi" reads as one odd letter */
+}
+
+.lantern-path {
+  position: relative;
+  overflow: hidden;
+}
+
+.lantern-path canvas {
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.lantern-hit,
+.mochi-hit {
+  position: absolute;
+  bottom: 0;
+}
+
+.lantern-hit {
+  top: 0;
+  width: 5.5rem;
+  margin-left: -2.75rem;
+}
+
+.lantern-hit:focus-visible {
+  outline-offset: -4px;
+}
+
+.mochi-hit {
+  left: -1.5rem;
+  bottom: 2rem;
+  width: 3rem;
+  height: 3rem;
+}
+
+.save-slot {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  color: var(--ink);
+  text-align: left;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.save-slot[data-active="true"] {
+  border-color: var(--line-strong);
+  background: var(--chip-hover);
+}
+
+.save-slot i {
+  flex: none;
+  width: 0.75rem;
+  height: 1rem;
+  margin-top: 0.15rem;
+  border: 2px solid var(--faint);
+  border-radius: 2px;
+}
+
+.save-slot i[data-lit="true"] {
+  border-color: #b9812b;
+  background: #ffd977;
+  box-shadow: 0 0 10px rgb(255 207 107 / 0.6);
+}
+
+.prose {
+  margin-top: 1.5rem;
+  font-size: 0.95rem;
+  line-height: 1.75;
+}
+
+.prose > * + * {
+  margin-top: 1rem;
+}
+
+.prose h3 {
+  margin-top: 2rem;
+  font-family: var(--pixel);
+  font-variant-ligatures: none;
+  font-size: 1.4rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4rem;
+  list-style: square;
+}
+
+.prose ol {
+  list-style: decimal;
+}
+
+.prose li::marker {
+  color: var(--accent);
+}
+
+.prose code {
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  background: var(--track);
+  font-size: 0.9em;
+}
+
+.prose pre {
+  overflow-x: auto;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+}
+
+.prose blockquote {
+  padding-left: 1rem;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.prose img {
+  max-width: 100%;
+  border-radius: 0.375rem;
 }
 
 /* ---------- terminal ---------- */

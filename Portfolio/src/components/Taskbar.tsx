@@ -1,4 +1,4 @@
-import { FileUser, Timer, Linkedin, Github, Film, Sun, Moon } from "lucide-react";
+import { BookOpen, FileUser, Timer, Linkedin, Github, Film, Sun, Moon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import Tooltip from "./Tooltip";
@@ -8,6 +8,7 @@ type Item =
   | { label: string; icon: LucideIcon; href: string };
 
 const ITEMS: Item[] = [
+  { label: "Blog", icon: BookOpen, event: "openBlog" },
   { label: "Media Player", icon: Film, event: "openMedia" },
   { label: "Pomodoro Timer", icon: Timer, event: "openTimer" },
   { label: "GitHub", icon: Github, href: "https://github.com/nayena" },
