@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-label="Smart glasses recognize a face and say: this is Ana, your daughter">
+  <style>
+    text { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; }
+    .k { fill: #93c5fd; font-size: 17px; font-weight: 700; }
+    .t { fill: #e5e7eb; font-size: 14px; }
+    .m { fill: #9ca3af; font-size: 12px; }
+  </style>
+  <rect width="720" height="400" rx="14" fill="#05070b"/>
+  <rect width="720" height="28" rx="14" fill="#9ca3af"/><rect y="14" width="720" height="14" fill="#9ca3af"/>
+  <text x="360" y="19" text-anchor="middle" font-size="13" fill="#000">rinku - zsh</text>
+  <circle cx="672" cy="14" r="5" fill="#ef4444"/><circle cx="688" cy="14" r="5" fill="#eab308"/><circle cx="704" cy="14" r="5" fill="#22c55e"/>
+  <g fill="none" stroke="#93c5fd" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="96" y="110" width="220" height="140" rx="44"/>
+    <rect x="404" y="110" width="220" height="140" rx="44"/>
+    <path d="M316 162q44 -30 88 0M96 150L52 134M624 150l44 -16"/>
+  </g>
+  <circle cx="120" cy="126" r="6" fill="#22c55e"/>
+  <g fill="none" stroke="#e5e7eb" stroke-width="3" stroke-linecap="round">
+    <circle cx="206" cy="180" r="30"/><path d="M196 174v3M216 174v3M194 190q12 10 24 0"/>
+    <path d="M160 152v-14h14M252 152v-14h-14M160 208v14h14M252 208v14h-14" stroke="#ffd977"/>
+  </g>
+  <text x="514" y="170" text-anchor="middle" class="t">this is ana,</text>
+  <text x="514" y="194" text-anchor="middle" class="t">your daughter</text>
+  <text x="360" y="312" text-anchor="middle" class="k">a familiar face, remembered</text>
+  <text x="360" y="342" text-anchor="middle" class="m">swiftui · aws rekognition · ray-ban meta · english + spanish</text>
+</svg>

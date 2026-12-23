@@ -417,6 +417,12 @@ button {
   color: var(--muted);
 }
 
+.prose-images[data-pair] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
 .prose img {
   display: block;
   max-width: 100%;

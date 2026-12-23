@@ -261,6 +261,25 @@ The most interesting finding: the strongest predictors weren't what fans expect.
     ],
   },
   {
+    title: "Meta Glasses Dementia Assistant",
+    window: "Meta Glasses",
+    date: "Feb 2026",
+    summary:
+      "An iOS app that helps people with Alzheimer's recognize their loved ones, hands-free, through Ray-Ban Meta smart glasses.",
+    description: `Forgetting a familiar face is one of the hardest parts of Alzheimer's. We built Rinku, an app that recognizes a loved one and says out loud who they are, how they're related and a memory to go with them.
+
+Families add profiles with photos, relationships and memory prompts. The app then uses AWS Rekognition to match faces in 300 to 500 milliseconds, with a 70% similarity threshold. It works through Ray-Ban Meta smart glasses, so nobody has to hold up a phone. The spoken reminders come in English and Spanish, and a routine tracker helps with the rest of the day.`,
+    image: "/meta-glasses.svg",
+    stack: [
+      "App: Swift, SwiftUI",
+      "Face recognition: AWS Rekognition",
+      "Glasses: Meta Wearables SDK",
+      "Backend: Supabase",
+      "Speech: AVSpeechSynthesizer (English and Spanish)",
+    ],
+    links: [{ name: "GitHub", url: "https://github.com/nayena/RinkuAppTest" }],
+  },
+  {
     title: "Open Path — JPMorgan Chase Code for Good",
     window: "Open Path",
     date: "Nov 2024",
@@ -276,11 +295,14 @@ The most interesting finding: the strongest predictors weren't what fans expect.
     title: "Branda — Campus Resource App",
     window: "Branda",
     date: "Jan 2025 – Present",
-    description:
-      "Branda is a student-built mobile app that centralizes campus resources for thousands of students. I worked on the UX and frontend, redesigning layouts, separating features into reusable components, and improving navigation so users could quickly access dining, shuttle, and event information.",
+    description: `Branda is an all-in-one student app that brings dining, shuttle and event information at Brandeis into one place. I'm its president and a software engineer, and I started on the UX and frontend: redesigning layouts, separating features into reusable components and improving navigation.
+
+I led 6 iOS developers with Agile sprint planning and scaled the app to 10,000+ users. Optimizing SwiftUI rendering and refactoring the Google Maps API cut load times and memory use by 18%. Modular APIs for campus services reduced data fetching latency by 41%, and automated tests with GitHub Actions and XCTest brought production defects down by 56%.`,
     image: "/branda.jpg",
+    stack: ["Swift", "SwiftUI", "Google Maps API", "GitHub Actions", "XCTest"],
     links: [
-      { name: "Branda App", url: "#" },
+      { name: "App Store", url: "https://apps.apple.com/us/app/branda/id1437022581" },
+      { name: "Instagram", url: "https://www.instagram.com/brandaapp/" },
     ],
   },
   {

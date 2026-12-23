@@ -10,7 +10,7 @@ import type { Post } from "../data/posts";
 const SCALE = 3;
 const H = 60;
 const GROUND = 48;
-const GAP = 62; // least distance between lanterns, in art pixels
+const GAP = 52; // least distance between lanterns, in art pixels
 
 const MOCHI = [
   "........gg......",

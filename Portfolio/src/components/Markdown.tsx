@@ -39,9 +39,17 @@ export default function Markdown({ source }: { source: string }) {
           );
         const heading = block.match(/^#{2,3}\s+(.+)$/);
         if (heading) return <h3 key={i}>{inline(heading[1])}</h3>;
-        const image = block.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
-        if (image) return <img key={i} src={image[2]} alt={image[1]} loading="lazy" />;
         const rows = block.split("\n");
+        // images on neighbouring lines sit side by side
+        const images = rows.map((r) => r.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/));
+        if (images.every((m) => m !== null))
+          return (
+            <div key={i} className="prose-images" data-pair={images.length > 1 || undefined}>
+              {images.map((m) => (
+                <img key={m[2]} src={m[2]} alt={m[1]} loading="lazy" />
+              ))}
+            </div>
+          );
         if (rows.every((r) => /^[-*]\s+/.test(r)))
           return (
             <ul key={i}>
