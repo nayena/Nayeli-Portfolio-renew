@@ -17,6 +17,21 @@ import { useChat } from "./hooks/useChat";
 type WindowId = "me" | "experience" | "projects" | "blog" | "music" | "leetcode" | "timer" | "cli";
 type Entry = (typeof experiencesData)[number] | (typeof projectsData)[number];
 
+const TRAVEL_PHOTOS: Photo[] = [
+  {
+    src: "/travel-shanghai.jpg",
+    thumb: "/travel-shanghai-thumb.jpg",
+    alt: "Nayeli smiling in sunglasses at night in front of traditional buildings lit in red and gold",
+    caption: "shanghai",
+  },
+  {
+    src: "/travel-taipei.jpg",
+    thumb: "/travel-taipei-thumb.jpg",
+    alt: "Nayeli holding a boba drink and pointing at the sign of a boba shop hung with red lanterns",
+    caption: "boba in taipei",
+  },
+];
+
 const CUSTOM_TIMES = [5, 15, 30, 45, 60];
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -973,7 +988,10 @@ const App = () => {
 
       <main
         aria-label="Heidy Nayeli Naranjo's portfolio"
-        className="relative z-10 grid grid-cols-2 lg:grid-cols-4 w-full gap-2 rounded-2xl p-1.5 max-w-6xl lg:min-h-[72vh] border border-[var(--line)] bg-[var(--chip)] lg:backdrop-blur-[2px]"
+        className={`relative z-10 grid grid-cols-2 lg:grid-cols-4 w-full gap-2 rounded-2xl p-1.5 max-w-6xl border border-[var(--line)] bg-[var(--chip)] lg:backdrop-blur-[2px] ${
+          // an open window fits the screen, clear of the dock
+          hidden ? "lg:h-[calc(100dvh-7rem)] lg:overflow-hidden" : "lg:min-h-[72vh]"
+        }`}
       >
         <h1 className="sr-only">Heidy (Nayeli) Naranjo, full-stack developer</h1>
 
@@ -1210,10 +1228,33 @@ const App = () => {
                       work at the IT help desk, serve as an ISSO ambassador, and train jiu-jitsu.
                     </p>
                     <p>
-                      outside of school, i love traveling and trying yummy food around boston. i also
-                      enjoy teaching, mentoring, working out, listening to music, and building ideas
-                      late at night just to see if they work.
+                      outside of school, i love traveling: 13 countries so far and counting! i also love
+                      boba and matcha so much, and trying yummy food around boston. you’ll find me
+                      teaching, mentoring, working out, listening to music, and building ideas late at
+                      night just to see if they work.
                     </p>
+                    <ul className="grid grid-cols-2 gap-3">
+                      {TRAVEL_PHOTOS.map((photo, index) => (
+                        <li key={photo.src}>
+                          <button
+                            type="button"
+                            aria-label={`View photo: ${photo.caption}`}
+                            className="group block w-full overflow-hidden rounded-md border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors"
+                            onClick={() =>
+                              setLightbox({ photos: TRAVEL_PHOTOS, index, noun: "photo" })
+                            }
+                          >
+                            <img
+                              src={photo.thumb}
+                              alt={photo.alt}
+                              loading="lazy"
+                              className="fade-img w-full aspect-[3/4] object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                            />
+                          </button>
+                          <p className="mt-1 text-center text-xs text-[var(--muted)]">{photo.caption}</p>
+                        </li>
+                      ))}
+                    </ul>
                     <p>
                       right now, i’m focused on sharpening my software engineering skills, learning
                       more about ai systems, and getting ready to join{" "}
@@ -1225,6 +1266,14 @@ const App = () => {
                         capital one
                       </button>{" "}
                       in summer 2027.
+                    </p>
+                    <p>
+                      if you want to chat about any of these things, or about job opportunities, i’d
+                      love to connect.{" "}
+                      <a href="mailto:heidynayeli8@gmail.com" className="text-link">
+                        hit me up
+                      </a>
+                      !
                     </p>
                     <div className="flex flex-wrap items-center gap-2 pt-2">
                       <button
