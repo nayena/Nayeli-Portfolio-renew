@@ -16,6 +16,13 @@ const QUICK = COMMANDS.filter((c) =>
   ["about", "projects", "experience", "skills", "contact"].includes(c)
 );
 
+const QUESTIONS = [
+  "what did you build at jpmorgan?",
+  "how did the march madness model work?",
+  "what are you up to at brandeis?",
+  "what was jane street like?",
+];
+
 export default function Terminal({ chat, focused, onGo, expanded = false }: TerminalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -89,6 +96,25 @@ export default function Terminal({ chat, focused, onGo, expanded = false }: Term
             >
               blog
             </button>
+          </div>
+          <div className="pt-2">
+            <p className="text-[var(--muted)]">or ask something like:</p>
+            <ul className="mt-2 space-y-1.5">
+              {QUESTIONS.map((q) => (
+                <li key={q}>
+                  <button
+                    type="button"
+                    className="row-link"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      send(q);
+                    }}
+                  >
+                    <span className="label">{q}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}

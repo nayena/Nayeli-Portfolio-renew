@@ -304,8 +304,8 @@ const App = () => {
     if (overlayOpen) return;
 
     const order: WindowId[] = isTimerOpen
-      ? ["me", "experience", "projects", "blog", "music", "timer", "cli"]
-      : ["me", "experience", "projects", "blog", "music", "leetcode", "cli"];
+      ? ["me", "music", "timer", "experience", "projects", "blog", "cli"]
+      : ["me", "music", "leetcode", "experience", "projects", "blog", "cli"];
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && expandWindow) {
@@ -983,7 +983,7 @@ const App = () => {
           index={0}
           selected={selectedWindow === "me"}
           hidden={hidden}
-          className="col-span-2 flex flex-col order-1"
+          className="col-span-2 flex flex-col order-1 lg:row-start-1 lg:col-start-1"
           bodyClassName="my-auto"
           onSelect={() => setSelectedWindow("me")}
           onMinimize={closeExpanded}
@@ -1011,7 +1011,7 @@ const App = () => {
           index={1}
           selected={selectedWindow === "music"}
           hidden={hidden}
-          className="col-span-2 lg:col-span-1 order-2"
+          className="col-span-2 lg:col-span-1 order-2 lg:row-start-1 lg:col-start-3"
           onSelect={() => setSelectedWindow("music")}
           onExpand={() => openWindow("music")}
         >
@@ -1025,7 +1025,7 @@ const App = () => {
             index={5}
             selected={selectedWindow === "leetcode"}
             hidden={hidden}
-            className="col-span-2 lg:col-span-1 order-7 row-start-7 lg:row-start-2"
+            className="col-span-2 lg:col-span-1 order-7 row-start-7 lg:row-start-1 lg:col-start-4"
             onSelect={() => setSelectedWindow("leetcode")}
             onExpand={() => openWindow("leetcode")}
           >
@@ -1039,7 +1039,7 @@ const App = () => {
           index={2}
           selected={selectedWindow === "cli"}
           hidden={hidden}
-          className="col-span-2 lg:col-span-1 lg:row-span-2 order-3 flex flex-col min-h-0"
+          className="col-span-2 order-3 lg:row-start-2 lg:col-start-3 flex flex-col min-h-0"
           bodyClassName="flex-1 min-h-[14rem] lg:min-h-0 lg:h-0"
           onSelect={() => setSelectedWindow("cli")}
           onMinimize={closeExpanded}
@@ -1054,7 +1054,7 @@ const App = () => {
           index={3}
           selected={selectedWindow === "experience"}
           hidden={hidden}
-          className="col-span-2 lg:col-span-1 order-4 row-start-2"
+          className="col-span-2 lg:col-span-1 order-4 row-start-2 lg:col-start-1"
           onSelect={() => setSelectedWindow("experience")}
           onExpand={() => openWindow("experience")}
         >
@@ -1067,7 +1067,7 @@ const App = () => {
           index={4}
           selected={selectedWindow === "projects"}
           hidden={hidden}
-          className="col-span-2 lg:col-span-1 order-5 row-start-3 lg:row-start-2"
+          className="col-span-2 lg:col-span-1 order-5 row-start-3 lg:row-start-2 lg:col-start-2"
           onSelect={() => setSelectedWindow("projects")}
           onExpand={() => openWindow("projects")}
         >
@@ -1096,7 +1096,7 @@ const App = () => {
             index={0}
             selected={selectedWindow === "timer"}
             hidden={hidden}
-            className="col-span-2 lg:col-span-1 order-6"
+            className="col-span-2 lg:col-span-1 order-6 lg:row-start-1 lg:col-start-4"
             bodyClassName="px-4 py-4 flex flex-col items-center"
             onSelect={() => setSelectedWindow("timer")}
             onClose={() => setIsTimerOpen(false)}
