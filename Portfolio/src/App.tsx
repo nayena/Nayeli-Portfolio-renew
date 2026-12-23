@@ -46,6 +46,12 @@ function loadReadPosts(): string[] {
   }
 }
 
+/** A photo on its own sits centered and larger; sets fill the row. */
+const galleryGrid = (count: number, columns: 2 | 3) =>
+  count === 1
+    ? "max-w-md mx-auto"
+    : `grid gap-2 ${count === 2 || columns === 2 ? "grid-cols-2" : "grid-cols-3"}`;
+
 /** Keys typed into a text field belong to that field, not the window manager. */
 function isTypingTarget(e: KeyboardEvent) {
   const el = e.target as HTMLElement | null;
@@ -777,7 +783,7 @@ const App = () => {
                     {client.description}
                   </p>
                   {client.photos.length > 0 && (
-                    <ul className="mt-3 grid grid-cols-3 gap-2">
+                    <ul className={`mt-3 ${galleryGrid(client.photos.length, 3)}`}>
                       {client.photos.map((photo, index) => (
                         <li key={photo.src}>
                           <button
@@ -823,7 +829,7 @@ const App = () => {
         {"gallery" in entry && entry.gallery?.length ? (
           <div className="mt-6">
             <h3 className="text-xs text-[var(--muted)]">{slides ? "slides" : "photos"}</h3>
-            <ul className={`mt-2 grid gap-2 ${slides ? "grid-cols-2" : "grid-cols-3"}`}>
+            <ul className={`mt-2 ${galleryGrid(entry.gallery.length, slides ? 2 : 3)}`}>
               {entry.gallery.map((photo: Photo, i: number, photos: Photo[]) => (
                 <li key={photo.src}>
                   <button
