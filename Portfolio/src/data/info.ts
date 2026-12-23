@@ -308,7 +308,7 @@ I led 6 iOS developers with Agile sprint planning and scaled the app to 10,000+ 
     ],
   },
   {
-    title: "Gompeidoro Timer",
+    title: "Gompeidoro Timer — 2nd Place Winner, GoatHacks @ WPI",
     window: "Gompeidoro",
     date: "Feb 2025",
     description:
@@ -322,7 +322,7 @@ I led 6 iOS developers with Agile sprint planning and scaled the app to 10,000+ 
     ],
   },
   {
-    title: "CashCourse — Financial Literacy Platform",
+    title: "CashCourse — Best DEI Hack, WHACK",
     window: "CashCourse",
     date: "Mar 2025",
     description:
