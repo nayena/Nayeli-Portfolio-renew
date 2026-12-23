@@ -2,10 +2,11 @@ import type { ClientProject } from "../types/index";
 
 export const experiencesData = [
   {
-    title: "Incoming @ Capital One",
+    title: "Incoming TIP Software Engineer @ Capital One",
     window: "Capital One",
     date: "Summer 2027",
-    description: "I'm joining Capital One in summer 2027. More to share once I start!",
+    description:
+      "I'm joining Capital One in summer 2027 as a software engineer in the Technology Internship Program (TIP). More to share once I start!",
     image: "/capital-one.svg",
     links: [{ name: "Capital One", url: "https://www.capitalone.com" }],
   },
@@ -49,7 +50,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
     window: "ColorStack",
     date: "Present",
     description:
-      "I founded ColorStack at Brandeis and lead it as President and CTO. ColorStack is a national community that supports Black and Latinx students in computer science, and our chapter brings that community to Brandeis.",
+      "I founded ColorStack at Brandeis and lead it as President and CTO. It started as Branda, and we are now rebranding it as ColorStack. ColorStack is a national community that supports Black and Latinx students in computer science, and our chapter brings that community to Brandeis.",
     image: "/colorstack.svg",
     links: [{ name: "About ColorStack", url: "https://www.colorstack.org" }],
   },
@@ -60,7 +61,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
     description:
       "As a software developer at TAMID, I worked on building technical solutions to support consulting engagements for real clients. I collaborated with cross-functional teams to translate ambiguous business problems into working software, contributing frontend components and data-driven features that improved analysis and client deliverables.",
     image: "/TAMID.jpg",
-    // photos ({ src, thumb, alt, caption }) and stack show up once filled in
+    // photos ({ src, thumb, alt, caption }) and skills show up once filled in
     clients: [
       {
         name: "Tutterra",
@@ -76,7 +77,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
             caption: "presenting tutterra",
           },
         ],
-        stack: [],
+        skills: ["Frontend", "Backend", "LLMs", "Networks", "PM", "Communication"],
       },
       {
         name: "The Conspectus",
@@ -85,7 +86,7 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
           "An intelligence platform that helps teams understand how influential people are likely to act. It gathers news, filings and transcripts, breaks them into cited claims, and maps the relationships between people and institutions. It's built for work like financial services, strategy, journalism and prediction markets.",
         url: "https://www.theconspectus.com/",
         photos: [],
-        stack: [],
+        skills: ["Frontend", "Backend", "LLMs", "Networks", "Communication"],
       },
     ] as ClientProject[],
     gallery: [

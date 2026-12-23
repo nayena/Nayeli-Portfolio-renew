@@ -805,10 +805,10 @@ const App = () => {
                       ))}
                     </ul>
                   )}
-                  {client.stack.length > 0 && (
+                  {client.skills.length > 0 && (
                     <p className="mt-3 text-sm">
-                      <span className="text-[var(--muted)]">tech stack:</span>{" "}
-                      {client.stack.join(", ")}
+                      <span className="text-[var(--muted)]">skills:</span>{" "}
+                      {client.skills.join(", ")}
                     </p>
                   )}
                   <a

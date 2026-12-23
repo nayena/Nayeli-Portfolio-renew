@@ -66,6 +66,7 @@ const LINKS: [string, string][] = [
   ["experience/jpmorgan-chase", "projects/open-path"],
   ["experience/capital-one", "experience/jpmorgan-chase"],
   ["experience/colorstack", "experience/girls-who-code"],
+  ["experience/colorstack", "projects/branda"],
   ["experience/colorstack", "me"],
   ["experience/tamid", "experience/tamid-global"],
   ["experience/girls-who-code", "leetcode"],

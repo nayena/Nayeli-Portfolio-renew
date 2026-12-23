@@ -12,7 +12,7 @@ export interface ClientProject {
   description: string;
   url: string;
   photos: Photo[];
-  stack: string[];
+  skills: string[];
 }
 
 export interface NowPlayingData {
