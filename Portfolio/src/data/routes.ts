@@ -64,6 +64,9 @@ export function labelOf(route: string): string {
 /** Hand-made links between pages. They work in both directions. */
 const LINKS: [string, string][] = [
   ["experience/jpmorgan-chase", "projects/open-path"],
+  ["experience/capital-one", "experience/jpmorgan-chase"],
+  ["experience/colorstack", "experience/girls-who-code"],
+  ["experience/colorstack", "me"],
   ["experience/tamid", "experience/tamid-global"],
   ["experience/girls-who-code", "leetcode"],
   ["experience/amigos", "me"],

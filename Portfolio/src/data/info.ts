@@ -2,6 +2,14 @@ import type { ClientProject } from "../types/index";
 
 export const experiencesData = [
   {
+    title: "Incoming @ Capital One",
+    window: "Capital One",
+    date: "Summer 2027",
+    description: "I'm joining Capital One in summer 2027. More to share once I start!",
+    image: "/capital-one.svg",
+    links: [{ name: "Capital One", url: "https://www.capitalone.com" }],
+  },
+  {
     title: "Software Engineer Intern @ JPMorgan Chase",
     window: "JPMorgan Chase",
     date: "May – Aug 2026",
@@ -37,9 +45,18 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
     links: [{ name: "JPMorgan Chase", url: "https://www.jpmorganchase.com" }],
   },
   {
+    title: "Founder, President & CTO @ ColorStack at Brandeis",
+    window: "ColorStack",
+    date: "Present",
+    description:
+      "I founded ColorStack at Brandeis and lead it as President and CTO. ColorStack is a national community that supports Black and Latinx students in computer science, and our chapter brings that community to Brandeis.",
+    image: "/colorstack.svg",
+    links: [{ name: "About ColorStack", url: "https://www.colorstack.org" }],
+  },
+  {
     title: "Software Developer @ TAMID Group — Tutterra & The Conspectus",
     window: "TAMID",
-    date: "Sep 2024 – Present",
+    date: "Sep 2024 – May 2026",
     description:
       "As a software developer at TAMID, I worked on building technical solutions to support consulting engagements for real clients. I collaborated with cross-functional teams to translate ambiguous business problems into working software, contributing frontend components and data-driven features that improved analysis and client deliverables.",
     image: "/TAMID.jpg",
@@ -84,16 +101,16 @@ Working in a large bank taught me how to ship carefully: code reviews, testing a
   {
     title: "Director of Global Consulting @ TAMID",
     window: "TAMID Global",
-    date: "May 2025 – Present",
+    date: "May 2025 – May 2026",
     description:
-      "In my global leadership role, I help design educational frameworks, templates, and training resources used across multiple TAMID chapters. I work closely with consulting leaders and alumni to improve project scoping, analytical rigor, and student engagement, ensuring consistent, high-quality consulting experiences.",
+      "In my global leadership role, I helped design educational frameworks, templates, and training resources used across multiple TAMID chapters. I worked closely with consulting leaders and alumni to improve project scoping, analytical rigor, and student engagement, ensuring consistent, high-quality consulting experiences.",
     image: "/TAMID.jpg",
     links: [{ name: "TAMID Global", url: "https://tamidgroup.org" }],
   },
   {
     title: "Director of Workshops @ Girls Who Code",
     window: "Girls Who Code",
-    date: "Sep 2024 – Present",
+    date: "Sep 2024 – May 2026",
     description:
       "As Director of Workshops, I designed and delivered technical sessions for over 200 students, covering algorithms, LeetCode problem-solving, and web development fundamentals. I created structured learning paths and starter repositories to reduce onboarding friction and help beginners build confidence in computer science.",
     image: "/gwc.jpeg",

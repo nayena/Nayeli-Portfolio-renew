@@ -1196,7 +1196,15 @@ const App = () => {
                       applied projects.
                     </p>
                     <p>
-                      around campus, i’m the founder and president of colorstack at brandeis. i also
+                      around campus, i’m the founder, president and CTO of{" "}
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => goTo("experience/colorstack")}
+                      >
+                        colorstack at brandeis
+                      </button>
+                      . i also
                       work at the IT help desk, serve as an ISSO ambassador, and train jiu-jitsu.
                     </p>
                     <p>
@@ -1206,8 +1214,15 @@ const App = () => {
                     </p>
                     <p>
                       right now, i’m focused on sharpening my software engineering skills, learning
-                      more about ai systems, and looking for summer 2027 internships where i can keep
-                      building useful, thoughtful technology.
+                      more about ai systems, and getting ready to join{" "}
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => goTo("experience/capital-one")}
+                      >
+                        capital one
+                      </button>{" "}
+                      in summer 2027.
                     </p>
                     <div className="flex flex-wrap items-center gap-2 pt-2">
                       <button
